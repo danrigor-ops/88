@@ -18,8 +18,30 @@ const ACH := [
 	{"id": "both", "name": "TWO ROADS", "desc": "Discover both routes at a junction."},
 	{"id": "crews5", "name": "FULL HOUSE", "desc": "Unlock five driver crews."},
 	{"id": "crews10", "name": "MONSTER MASH", "desc": "Unlock every driver crew."},
+	{"id": "daily1", "name": "DAILY DRIVER", "desc": "Finish a daily challenge."},
+	{"id": "daily7", "name": "WEEK STREAK", "desc": "Play the daily challenge 7 days in a row."},
+	{"id": "endless3", "name": "ENDLESS ROAD", "desc": "Survive 3 stages in Endless."},
+	{"id": "ghost", "name": "RACE YOURSELF", "desc": "Beat your own ghost in time attack."},
+	{"id": "paints", "name": "FRESH COAT", "desc": "Unlock four paint jobs."},
 	{"id": "ot500", "name": "ROAD HOG", "desc": "Overtake 500 vehicles in total."},
 ]
+
+const PAINTS := [
+	{"id": "stock", "name": "STOCK", "color": "", "unlock": "Default"},
+	{"id": "white", "name": "PEARL WHITE", "color": "#f2f0e6", "unlock": "Finish any stage"},
+	{"id": "black", "name": "MIDNIGHT", "color": "#25262e", "unlock": "Finish a night stage"},
+	{"id": "blue", "name": "KL BLUE", "color": "#2e6bd6", "unlock": "Overtake 150 vehicles in total"},
+	{"id": "green", "name": "RIMBA GREEN", "color": "#2f9a4a", "unlock": "Finish the journey"},
+	{"id": "pink", "name": "BUNGA PINK", "color": "#f070a8", "unlock": "Finish a daily challenge"},
+	{"id": "flame", "name": "FLAME", "color": "#ff6a1a", "unlock": "Survive 3 stages in Endless"},
+	{"id": "gold", "name": "GOLD '88", "color": "#e0b52a", "unlock": "Unlock every crew"},
+]
+
+static func paint_color(id: String) -> String:
+	for p: Dictionary in PAINTS:
+		if p["id"] == id:
+			return String(p["color"])
+	return ""
 
 const ENDINGS := {
 	"legend": {"title": "THE LEGEND OF '88", "text": ["You crossed the country without a scratch.", "Kampung elders still tell of the car", "that never touched the brakes."]},
@@ -43,6 +65,12 @@ static func ending_for(path: Array, crashes: int) -> String:
 	if b >= 3:
 		return "wild"
 	return "mixed"
+
+static func _paint_name(id: String) -> String:
+	for p: Dictionary in PAINTS:
+		if p["id"] == id:
+			return String(p["name"])
+	return id
 
 static func ach_name(id: String) -> String:
 	for a: Dictionary in ACH:
@@ -85,6 +113,20 @@ static func after_race(res: Dictionary, stage: Dictionary, car: Dictionary, mode
 		got.append("pass50")
 	if float(res["top"]) >= 180.0:
 		got.append("top")
+	var pn: Array = []
+	if done:
+		pn.append("white")
+		if stage["time"] == "night":
+			pn.append("black")
+	if int(S.stats["overtakes"]) >= 150:
+		pn.append("blue")
+	if mode == "daily" and done:
+		pn.append("pink")
+	if mode == "endless" and int(res.get("endless_stages", 0)) >= 3:
+		pn.append("flame")
+	for pid: String in pn:
+		if S.unlock_paint(pid):
+			notes.append({"kind": "paint", "text": String(_paint_name(pid))})
 	var cn: Array = []
 	if done and stage["time"] == "night":
 		cn.append("dracula")
@@ -119,6 +161,8 @@ static func journey_done() -> Array:
 	S.stats["journeys"] = int(S.stats.get("journeys", 0)) + 1
 	if S.unlock_car("legenda"):
 		notes.append({"kind": "car", "text": "LEGENDA '88"})
+	if S.unlock_paint("green"):
+		notes.append({"kind": "paint", "text": _paint_name("green")})
 	if S.unlock_crew("alien"):
 		notes.append({"kind": "crew", "text": "ALIEN ABDUCTORS"})
 	return _award(["journey"], notes)
@@ -126,6 +170,10 @@ static func journey_done() -> Array:
 static func _award(got: Array, notes: Array) -> Array:
 	var S: Node = Settings
 	var n: int = (S.unlocked_cars as Array).size()
+	if (S.unlocked_crews as Array).size() >= ArtCrew.CREWS.size() and S.unlock_paint("gold"):
+		notes.append({"kind": "paint", "text": _paint_name("gold")})
+	if (S.unlocked_paints as Array).size() >= 4:
+		got.append("paints")
 	var nc: int = (S.unlocked_crews as Array).size()
 	if nc >= 5:
 		got.append("crews5")

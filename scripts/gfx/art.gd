@@ -74,8 +74,8 @@ static func _veh(key: String, type: String, col: Color, band: Color = Color.WHIT
 	VEH[key + "_r"] = ArtCars.make(type, false, col, 0, false, 0, band).tex()
 	VEH[key + "_f"] = ArtCars.make(type, true, col, 0, false, 0, band).tex()
 
-static func player_set(car_id: String, crew_id: String = "locals") -> Array:
-	var ck: String = car_id + "/" + crew_id
+static func player_set(car_id: String, crew_id: String = "locals", paint: String = "") -> Array:
+	var ck: String = car_id + "/" + crew_id + "/" + paint
 	if PLAYER.has(ck):
 		return PLAYER[ck]
 	var c: Dictionary = Cars.get_car(car_id)
@@ -85,7 +85,7 @@ static func player_set(car_id: String, crew_id: String = "locals") -> Array:
 		for b in 2:
 			var f: Array = []
 			for fr in 2:
-				f.append(ArtCars.make(c["type"], false, Color.html(c["color"]), l, b == 1, fr, Color.WHITE, crew_id).tex())
+				f.append(ArtCars.make(c["type"], false, Color.html(paint if paint != "" else String(c["color"])), l, b == 1, fr, Color.WHITE, crew_id).tex())
 			a.append(f)
 		out.append(a)
 	PLAYER[ck] = out

@@ -219,6 +219,15 @@ func _draw() -> void:
 				_blit(tex2, xi + car.offset * wi - dw2 / 2.0, yi - dh2, dw2, dh2, clip_y, c2)
 				if e.night > 0.3 and dw2 > 6.0:
 					_car_lights(car, xi + car.offset * wi, yi - dh2 * 0.45, dw2, clip_y)
+		var gs: Vector3 = r.ghost_at()
+		if gs.z > 0.0 and road.find(gs.x) == i and r.state == "playing":
+			var gset: Array = Art.player_set(r.car["id"], r.crew_id, r.paint)
+			var gtex: Texture2D = ((gset[2] as Array)[0] as Array)[0]
+			var gdw: float = 0.5 * w1 * gtex.get_width() / 40.0
+			var gdh: float = gdw * gtex.get_height() / gtex.get_width()
+			if gdw >= 2.0 and gdw < 1100.0:
+				var gc: Color = Color(0.55, 0.85, 1.0, 0.5)
+				_blit(gtex, a1 + gs.y * w1 - gdw / 2.0, b1 - gdh, gdw, gdh, clip_y, gc)
 		if road.gates.has(i):
 			_gate(road.gates[i] as Dictionary, a1, b1, w1, clip_y, e)
 	_player(r)
@@ -289,7 +298,7 @@ func _player(r: Race) -> void:
 	r.car_sy = road_y + 5.0
 	var lean0: int = 0 if absf(r.steer) < 0.22 else (1 if absf(r.steer) < 0.7 else 2)
 	var lean: int = int(signf(r.steer)) * lean0
-	var set: Array = Art.player_set(r.car["id"], r.crew_id)
+	var set: Array = Art.player_set(r.car["id"], r.crew_id, r.paint)
 	var tex: Texture2D = ((set[lean + 2] as Array)[1 if (r.braking or r.state == "over") else 0] as Array)[int(r.wheel_ph / 380.0) & 1]
 	var nt: Color = r.env.tint
 	if r.env.night > 0.3:

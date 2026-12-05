@@ -19,6 +19,11 @@ var notices: Array = []
 var garage_i: int = 0
 var crew_i: int = 0
 var ach_page: int = 0
+var mods: Dictionary = {}
+var daily_info: Dictionary = {}
+var endless: Dictionary = {"stages": 0, "score": 0, "carry": 0.0}
+var had_ghost: bool = false
+var paint_i: int = 0
 var ta_list: Array = []
 var title_t: float = 0.0
 var credits_t: float = 0.0
@@ -72,7 +77,7 @@ func _register_inputs() -> void:
 	var map := {
 		"steer_left": [KEY_LEFT, KEY_A], "steer_right": [KEY_RIGHT, KEY_D], "accel": [KEY_UP, KEY_W, KEY_Z],
 		"brake": [KEY_DOWN, KEY_S, KEY_X], "accept": [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER], "back": [KEY_ESCAPE, KEY_BACKSPACE],
-		"pause": [KEY_P], "radio": [KEY_M, KEY_TAB],
+		"pause": [KEY_P], "radio": [KEY_M, KEY_TAB], "paint": [KEY_C],
 	}
 	for a in map:
 		if not InputMap.has_action(a):
@@ -84,8 +89,11 @@ func _register_inputs() -> void:
 
 # ------------------------------------------------------------ race lifecycle
 func _make_race(sid: String, car_id: String, m: String) -> Race:
-	var r := Race.new(Stages.get_stage(sid), Cars.get_car(car_id), Settings.difficulty, m)
+	var rm: String = "time_attack" if m == "time_attack" else "arcade"
+	var dk: String = "hard" if m == "daily" else Settings.difficulty
+	var r := Race.new(Stages.get_stage(sid), Cars.get_car(car_id), dk, rm, mods)
 	r.crew_id = Settings.crew_id if Settings.crew_id in Settings.unlocked_crews else "locals"
+	r.paint = Meta.paint_color(Settings.paint) if Settings.paint in Settings.unlocked_paints else ""
 	r.said.connect(_on_said)
 	r.checkpoint.connect(func(_i: int, _b: float) -> void: Sfx.play("checkpoint"))
 	r.crashed.connect(func(_d: float) -> void: Sfx.play("crash"))
@@ -107,10 +115,48 @@ func _start_demo() -> void:
 
 func start_arcade(fresh_journey: bool) -> void:
 	mode = "arcade"
+	mods = {}
 	if fresh_journey:
 		journey = {"path": [], "score": 0, "crashes": 0, "overtakes": 0}
 		stage_id = "s1"
 	_begin_stage()
+
+func today_num() -> int:
+	for a in args:
+		if a.begins_with("--day="):
+			return int(a.substr(6))
+	return int(floor(Time.get_unix_time_from_system() / 86400.0))
+
+const DAILY_MODS := [
+	{"name": "RUSH HOUR", "mods": {"traffic": 1.7}, "blurb": "Heavy traffic."},
+	{"name": "SPRINT", "mods": {"time": 0.8, "bonus": 1.1}, "blurb": "Less time, a bit more bonus."},
+	{"name": "BONUS FEVER", "mods": {"bonus": 1.5, "traffic": 1.2}, "blurb": "Big checkpoint bonuses."},
+	{"name": "ONCOMING", "mods": {"onc": 1.8}, "blurb": "More oncoming cars."},
+	{"name": "PURE SPEED", "mods": {"time": 0.9}, "blurb": "Tight clock."},
+]
+
+func start_daily() -> void:
+	var day: int = today_num()
+	var ids: Array = Stages.LIST.map(func(s: Dictionary) -> String: return String(s["id"]))
+	var d := DAILY_MODS[day % DAILY_MODS.size()] as Dictionary
+	mode = "daily"
+	stage_id = String(ids[(day * 7 + 3) % ids.size()])
+	mods = d["mods"]
+	daily_info = {"day": day, "name": d["name"], "blurb": d["blurb"], "date": Time.get_date_string_from_unix_time(day * 86400)}
+	seed(day)
+	_begin_stage()
+
+func start_endless() -> void:
+	mode = "endless"
+	endless = {"stages": 0, "score": 0, "carry": 0.0}
+	mods = {}
+	stage_id = _endless_pick("")
+	_begin_stage()
+
+func _endless_pick(prev: String) -> String:
+	var ids: Array = Stages.LIST.map(func(s: Dictionary) -> String: return String(s["id"]))
+	ids.erase(prev)
+	return String(ids[randi() % ids.size()])
 
 func _begin_stage() -> void:
 	var cid: String = Settings.car_id
@@ -119,6 +165,14 @@ func _begin_stage() -> void:
 	var r := _make_race(stage_id, cid, mode)
 	if "--bot" in args:
 		r.bot = true
+	had_ghost = false
+	if mode == "time_attack":
+		var gk := "%s|%s" % [stage_id, cid]
+		if Settings.ghosts.has(gk):
+			r.ghost = Settings.ghosts[gk]
+			had_ghost = true
+	if mode == "endless" and float(endless["carry"]) > 0.0:
+		r.time = float(endless["carry"])
 	_set_race(r)
 	if not (stage_id in Settings.seen_stages):
 		Settings.seen_stages.append(stage_id)
@@ -142,19 +196,32 @@ func _on_said(_t: String, sub: String) -> void:
 func _on_finished() -> void:
 	Sfx.play("fanfare")
 	var res: Dictionary = race.result
+	if mode == "endless":
+		res["endless_stages"] = int(endless["stages"]) + 1
 	notices = Meta.after_race(res, race.stage, race.car, mode)
-	if mode == "time_attack":
+	if mode == "daily":
+		_record_daily(int(res["score"]))
+	elif mode == "endless":
+		endless["stages"] = int(endless["stages"]) + 1
+		endless["score"] = int(endless["score"]) + int(res["score"])
+		endless["carry"] = race.time + 25.0
+		mods = {"traffic": 1.0 + 0.12 * int(endless["stages"])}
+		_record_endless()
+	elif mode == "time_attack":
 		var key := "%s|%s" % [race.stage["id"], race.car["id"]]
 		var t: float = race.elapsed
 		if not Settings.best.has(key) or t < float(Settings.best[key]):
 			Settings.best[key] = t
 			new_best = true
+			Settings.ghosts[key] = {"p": race.rec_p.duplicate(), "x": race.rec_x.duplicate()}
+			if had_ghost and Settings.award("ghost"):
+				notices.append({"kind": "ach", "text": Meta.ach_name("ghost")})
 			if Settings.award("ta"):
 				notices.append({"kind": "ach", "text": Meta.ach_name("ta")})
 			if Settings.unlock_crew("circus"):
 				notices.append({"kind": "crew", "text": String(ArtCrew.get_crew("circus")["name"])})
 		Settings.save()
-	else:
+	elif mode == "arcade":
 		journey["score"] = int(journey["score"]) + int(res["score"])
 		journey["crashes"] = int(journey["crashes"]) + int(res["crashes"])
 		(journey["path"] as Array).append(String(race.stage["id"]))
@@ -163,7 +230,39 @@ func _on_finished() -> void:
 
 func _on_time_up() -> void:
 	Sfx.play("gameover")
+	if mode == "endless":
+		race.result["endless_stages"] = int(endless["stages"])
 	notices = Meta.after_race(race.result, race.stage, race.car, mode)
+	if mode == "endless":
+		endless["score"] = int(endless["score"]) + int(race.result["score"])
+		_record_endless()
+	elif mode == "daily":
+		_record_daily(int(race.result["score"]))
+
+func _record_daily(score: int) -> void:
+	var d: String = String(daily_info["date"])
+	var day: int = int(daily_info["day"])
+	if not Settings.daily.has(d) or score > int(Settings.daily[d]):
+		Settings.daily[d] = score
+	if Settings.daily_last != str(day):
+		Settings.daily_streak = (Settings.daily_streak + 1) if Settings.daily_last == str(day - 1) else 1
+		Settings.daily_last = str(day)
+	if race.state == "done":
+		if Settings.award("daily1"):
+			notices.append({"kind": "ach", "text": Meta.ach_name("daily1")})
+	if Settings.daily_streak >= 7 and Settings.award("daily7"):
+		notices.append({"kind": "ach", "text": Meta.ach_name("daily7")})
+	Settings.save()
+
+func _record_endless() -> void:
+	var b: Dictionary = Settings.endless_best
+	if int(endless["score"]) > int(b.get("score", 0)):
+		b["score"] = int(endless["score"])
+	if int(endless["stages"]) > int(b.get("stages", 0)):
+		b["stages"] = int(endless["stages"])
+	if int(endless["stages"]) >= 3 and Settings.award("endless3"):
+		notices.append({"kind": "ach", "text": Meta.ach_name("endless3")})
+	Settings.save()
 
 # ------------------------------------------------------------ screens
 func _goto(s: String) -> void:
@@ -174,7 +273,7 @@ func _goto(s: String) -> void:
 			_start_demo_if_needed()
 			Sfx.play_station(Sfx.station_id())
 			menu = [
-				{"id": "start", "label": "START JOURNEY"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"},
+				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"},
 				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "ACHIEVEMENTS"}, {"id": "options", "label": "OPTIONS"},
 				{"id": "radio", "label": "RADIO"},
 			]
@@ -196,6 +295,10 @@ func _goto(s: String) -> void:
 		"garage":
 			garage_i = maxi(0, Cars.LIST.find(Cars.get_car(Settings.car_id)))
 			crew_i = maxi(0, ArtCrew.CREWS.find(ArtCrew.get_crew(Settings.crew_id)))
+			paint_i = 0
+			for i in Meta.PAINTS.size():
+				if Meta.PAINTS[i]["id"] == Settings.paint:
+					paint_i = i
 			menu = []
 		"map", "ach":
 			menu = []
@@ -216,7 +319,14 @@ func _start_demo_if_needed() -> void:
 
 func _result_menu() -> Array:
 	var m: Array = []
-	if race.state == "done":
+	if mode == "daily":
+		m = [{"id": "retry", "label": "RETRY"}, {"id": "quit", "label": "TITLE"}]
+	elif mode == "endless":
+		if race.state == "done":
+			m = [{"id": "next_endless", "label": "NEXT STAGE"}, {"id": "quit", "label": "BANK SCORE + TITLE"}]
+		else:
+			m = [{"id": "endless", "label": "NEW RUN"}, {"id": "quit", "label": "TITLE"}]
+	elif race.state == "done":
 		if mode == "time_attack":
 			m = [{"id": "retry", "label": "RETRY"}, {"id": "ta_back", "label": "STAGE SELECT"}, {"id": "quit", "label": "TITLE"}]
 		else:
@@ -238,10 +348,10 @@ func _layout_menu() -> void:
 	var step: float = 17.0
 	match screen:
 		"title":
-			x0 = 296.0
-			y0 = 112.0
-			wd = 170.0
-			step = 18.0
+			x0 = 290.0
+			y0 = 96.0
+			wd = 184.0
+			step = 16.0
 		"tasel":
 			x0 = 100.0
 			y0 = 52.0
@@ -269,6 +379,13 @@ func activate(id: String) -> void:
 			start_arcade(true)
 		"ta":
 			_goto("tasel")
+		"daily":
+			start_daily()
+		"endless":
+			start_endless()
+		"next_endless":
+			stage_id = _endless_pick(String(race.stage["id"]))
+			_begin_stage()
 		"garage":
 			_goto("garage")
 		"map":
@@ -296,9 +413,16 @@ func activate(id: String) -> void:
 			_goto("race")
 		"retry":
 			paused = false
-			_begin_stage()
+			if mode == "endless":
+				start_endless()
+			elif mode == "daily":
+				seed(int(daily_info["day"]))
+				_begin_stage()
+			else:
+				_begin_stage()
 		"quit":
 			paused = false
+			mods = {}
 			Sfx.engine(0.2, false, 0.0)
 			mode = "arcade"
 			_start_demo()
@@ -388,6 +512,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("brake"):
 				crew_i = posmod(crew_i + 1, ArtCrew.CREWS.size())
 				Sfx.play("move")
+			elif event.is_action_pressed("paint"):
+				paint_i = posmod(paint_i + 1, Meta.PAINTS.size())
+				Sfx.play("move")
 			elif event.is_action_pressed("accept"):
 				_garage_pick()
 			elif event.is_action_pressed("back"):
@@ -447,6 +574,9 @@ func _click(p: Vector2) -> void:
 			crew_i = posmod(crew_i - 1, ArtCrew.CREWS.size())
 		elif Rect2(432, 20, 40, 20).has_point(p):
 			crew_i = posmod(crew_i + 1, ArtCrew.CREWS.size())
+		elif Rect2(160, 154, 160, 14).has_point(p):
+			paint_i = clampi(int((p.x - 164.0) / 19.0), 0, Meta.PAINTS.size() - 1)
+			Sfx.play("move")
 		elif Rect2(0, 90, 70, 60).has_point(p):
 			garage_i = posmod(garage_i - 1, Cars.LIST.size())
 		elif Rect2(100, 90, 70, 60).has_point(p):
@@ -492,6 +622,10 @@ func _garage_pick() -> void:
 		ok = true
 	if cr["id"] in Settings.unlocked_crews:
 		Settings.crew_id = String(cr["id"])
+		ok = true
+	var pt: Dictionary = Meta.PAINTS[paint_i]
+	if pt["id"] in Settings.unlocked_paints:
+		Settings.paint = String(pt["id"])
 		ok = true
 	Settings.save()
 	Sfx.play("select" if ok else "back")
@@ -565,7 +699,7 @@ func _draw_ui(ci: CanvasItem) -> void:
 		"title":
 			_draw_title(ci)
 		"race":
-			Hud.draw(ci, race, Sfx.station_name(), station_t)
+			Hud.draw(ci, race, Sfx.station_name(), station_t, _mode_tag())
 			_draw_touch(ci)
 			if race.state == "over":
 				Gx.text(ci, "TIME UP", W / 2.0, 100, 16, Gx.C_RED, 1)
@@ -598,6 +732,16 @@ func _draw_ui(ci: CanvasItem) -> void:
 	if transition > 0.0:
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, transition))
 
+func _mode_tag() -> String:
+	match mode:
+		"daily":
+			return "DAILY: " + String(daily_info["name"])
+		"endless":
+			return "ENDLESS #%d" % (int(endless["stages"]) + 1)
+		"time_attack":
+			return "GHOST ON" if had_ghost else "NO GHOST YET"
+	return ""
+
 func _draw_menu(ci: CanvasItem, with_best: bool = false) -> void:
 	for i in menu.size():
 		var r: Rect2 = menu_rects[i]
@@ -622,7 +766,7 @@ func _draw_title(ci: CanvasItem) -> void:
 	Gx.text(ci, "HIGHWAY", 26, 14 + bob, 24, Gx.C_GOLD)
 	Gx.text(ci, "LEGENDS '88", 26, 42 + bob, 24, Gx.C_RED)
 	Gx.text(ci, "A MALAYSIAN ROAD TRIP", 28, 76, 8, Gx.C_WHITE)
-	ci.draw_rect(Rect2(284, 104, 190, menu.size() * 18 + 8), Color(0, 0, 0, 0.5))
+	ci.draw_rect(Rect2(284, 92, 192, menu.size() * 16 + 8), Color(0, 0, 0, 0.5))
 	_draw_menu(ci)
 	if int(title_t * 2.0) % 2 == 0:
 		Gx.text(ci, "UP/DOWN + ENTER  |  M: RADIO", W / 2.0, H - 12, 8, Gx.C_WHITE, 1)
@@ -674,11 +818,20 @@ func _draw_result(ci: CanvasItem) -> void:
 	var res: Dictionary = race.result
 	var done: bool = race.state == "done"
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.78))
-	Gx.text(ci, "STAGE COMPLETE" if done else "GAME OVER", W / 2.0, 14, 16, Gx.C_GOLD if done else Gx.C_RED, 1)
+	Gx.text(ci, "STAGE COMPLETE" if done else ("RUN OVER" if mode == "endless" else "GAME OVER"), W / 2.0, 14, 16, Gx.C_GOLD if done else Gx.C_RED, 1)
 	Gx.text(ci, String(race.stage["name"]), W / 2.0, 36, 8, Gx.C_WHITE, 1)
 	var y: float = 54.0
 	var rows: Array = []
-	if mode == "time_attack":
+	if mode == "daily":
+		var dbest: int = int(Settings.daily.get(String(daily_info["date"]), 0))
+		rows = [["DAILY", String(daily_info["name"])], ["DISTANCE", "%.1f / %.1f KM" % [float(res["km"]), float(res["total"])]], ["OVERTAKES", str(int(res["overtakes"]))],
+			["CRASHES", str(int(res["crashes"]))], ["SCORE", str(int(res["score"]))], ["TODAY BEST", str(dbest)], ["STREAK", "%d DAYS" % Settings.daily_streak]]
+	elif mode == "endless":
+		rows = [["STAGES CLEARED", str(int(endless["stages"]))], ["OVERTAKES", str(int(res["overtakes"]))], ["CRASHES", str(int(res["crashes"]))],
+			["RUN SCORE", str(int(endless["score"]) + (0 if not done else 0))], ["BEST RUN", "%d / %d STG" % [int(Settings.endless_best["score"]), int(Settings.endless_best["stages"])]]]
+		if done:
+			rows.append(["NEXT", "+25 SEC, MORE TRAFFIC"])
+	elif mode == "time_attack":
 		rows = [["TIME", U.fmt_time(race.elapsed)], ["BEST", U.fmt_time(float(Settings.best.get("%s|%s" % [race.stage["id"], race.car["id"]], race.elapsed)))],
 			["OVERTAKES", str(int(res["overtakes"]))], ["CRASHES", str(int(res["crashes"]))], ["TOP SPEED", "%d KM/H" % int(res["top"])]]
 		if new_best:
@@ -713,6 +866,8 @@ func _notice_tag(n: Dictionary) -> String:
 			return "NEW CAR: "
 		"crew":
 			return "NEW CREW: "
+		"paint":
+			return "NEW PAINT: "
 	return "ACHIEVEMENT: "
 
 func _draw_garage(ci: CanvasItem) -> void:
@@ -726,7 +881,9 @@ func _draw_garage(ci: CanvasItem) -> void:
 	Gx.text(ci, "GARAGE", W / 2.0, 6, 16, Gx.C_GOLD, 1)
 	Gx.text(ci, String(c["name"]), W / 2.0, 28, 8, Gx.C_WHITE if unlocked else Gx.C_DIM, 1)
 	Gx.text(ci, "%d / %d" % [garage_i + 1, Cars.LIST.size()], W / 2.0, 38, 8, Gx.C_DIM, 1)
-	var set: Array = Art.player_set(String(c["id"]), String(crew["id"]) if crew_ok else Settings.crew_id)
+	var pnt: Dictionary = Meta.PAINTS[paint_i]
+	var paint_ok: bool = pnt["id"] in Settings.unlocked_paints
+	var set: Array = Art.player_set(String(c["id"]), String(crew["id"]) if crew_ok else Settings.crew_id, String(pnt["color"]) if paint_ok else Meta.paint_color(Settings.paint))
 	var tex: Texture2D = ((set[2] as Array)[0] as Array)[int(title_t * 4.0) & 1]
 	var m: Color = Color.WHITE if unlocked else Color(0.08, 0.08, 0.12)
 	var sc: float = 2.0
@@ -747,8 +904,16 @@ func _draw_garage(ci: CanvasItem) -> void:
 	if not crew_ok:
 		Gx.text(ci, String(crew["unlock"]).to_upper(), 408, 131, 8, Gx.C_RED, 1)
 	Gx.text(ci, "%d / %d CREWS" % [Settings.unlocked_crews.size(), ArtCrew.CREWS.size()], 408, 142, 8, Gx.C_DIM, 1)
-	var stats := [["TOP", "top"], ["ACCEL", "acc"], ["STEER", "steer"], ["GRIP", "grip"], ["BRAKE", "brake"]]
-	var y: float = 164.0
+	var stats := [["TOP", "top"], ["ACCEL", "acc"], ["STEER", "steer"], ["GRIP", "grip"]]
+	for pi in Meta.PAINTS.size():
+		var pr := Rect2(164 + pi * 19, 157, 16, 9)
+		var pcol: Color = Color.html(String(Meta.PAINTS[pi]["color"]) if Meta.PAINTS[pi]["color"] != "" else String(c["color"]))
+		if not (Meta.PAINTS[pi]["id"] in Settings.unlocked_paints):
+			pcol = Color(0.12, 0.12, 0.18)
+		ci.draw_rect(pr, pcol)
+		ci.draw_rect(pr, Gx.C_GOLD if pi == paint_i else Color(1, 1, 1, 0.35), false, 1.0)
+	Gx.text(ci, ("PAINT: " + String(pnt["name"])) if paint_ok else ("LOCKED: " + String(pnt["unlock"]).to_upper()), 240, 169, 8, Gx.C_WHITE if paint_ok else Gx.C_RED, 1)
+	var y: float = 180.0
 	for i in stats.size():
 		var col: int = i % 2
 		var row: int = i / 2
@@ -756,14 +921,14 @@ func _draw_garage(ci: CanvasItem) -> void:
 		Gx.text(ci, String(stats[i][0]), x, y + row * 12, 8, Gx.C_CYAN)
 		var v: float = float(c[stats[i][1]])
 		Gx.bar(ci, Rect2(x + 52, y + row * 12 + 1, 70, 7), clampf((v - 0.6) / 0.8, 0.05, 1.0), Gx.C_GOLD if unlocked else Gx.C_DIM)
-	Gx.text(ci, String(c["blurb"]), W / 2.0, 204, 8, Gx.C_WHITE, 1)
+	Gx.text(ci, String(c["blurb"]), W / 2.0, 208, 8, Gx.C_WHITE, 1)
 	if unlocked:
 		var cur: bool = c["id"] == Settings.car_id and (crew["id"] == Settings.crew_id or not crew_ok)
-		Gx.panel(ci, Rect2(W / 2.0 - 70, 220, 140, 20), Color(0.9, 0.2, 0.2, 0.6) if not cur else Color(0.1, 0.5, 0.2, 0.7))
-		Gx.text(ci, "SELECTED" if cur else "SELECT", W / 2.0, 226, 8, Gx.C_WHITE, 1)
+		Gx.panel(ci, Rect2(W / 2.0 - 70, 222, 140, 18), Color(0.9, 0.2, 0.2, 0.6) if not cur else Color(0.1, 0.5, 0.2, 0.7))
+		Gx.text(ci, "SELECTED" if cur else "SELECT", W / 2.0, 227, 8, Gx.C_WHITE, 1)
 	else:
-		Gx.text(ci, "LOCKED: " + String(c["unlock"]).to_upper(), W / 2.0, 224, 8, Gx.C_RED, 1)
-	Gx.text(ci, "L/R CAR   UP/DOWN CREW   ENTER SELECT   ESC BACK", W / 2.0, 250, 8, Gx.C_DIM, 1)
+		Gx.text(ci, "LOCKED: " + String(c["unlock"]).to_upper(), W / 2.0, 227, 8, Gx.C_RED, 1)
+	Gx.text(ci, "L/R CAR  UP/DN CREW  C PAINT  ENTER OK", W / 2.0, 250, 8, Gx.C_DIM, 1)
 
 func _draw_map(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.05, 0.14, 0.3))

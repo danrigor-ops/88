@@ -23,6 +23,11 @@ var car: Dictionary
 var diff: Dictionary
 var diff_id: String = "normal"
 var crew_id: String = "locals"
+var paint: String = ""             # hex colour override, "" = stock
+var rec_p: Array = []              # ghost recording (10 Hz)
+var rec_x: Array = []
+var _rec_t: float = 0.0
+var ghost: Dictionary = {}         # playback data {"p": [], "x": []}
 var mode: String = "arcade"       # arcade | time_attack | demo
 var env: Env
 var road: RoadModel
@@ -84,11 +89,13 @@ var lightning: float = 0.0
 var next_bolt: float = 6.0
 var crossed_finish: bool = false
 
-func _init(st: Dictionary, car_def: Dictionary, diff_key: String = "normal", mode_key: String = "arcade") -> void:
+func _init(st: Dictionary, car_def: Dictionary, diff_key: String = "normal", mode_key: String = "arcade", mods: Dictionary = {}) -> void:
 	stage = st
 	car = car_def
 	diff_id = diff_key
-	diff = DIFF[diff_key]
+	diff = (DIFF[diff_key] as Dictionary).duplicate()
+	for k in mods:
+		diff[k] = float(diff[k]) * float(mods[k])
 	mode = mode_key
 	env = Env.make(st)
 	road = RoadModel.new()
@@ -128,6 +135,9 @@ func reset() -> void:
 	top_kmh = 0.0
 	cp_idx = 0
 	splits.clear()
+	rec_p.clear()
+	rec_x.clear()
+	_rec_t = 0.0
 	ready_t = 3.4
 	last_beep = 4
 	msg_t = 0.0
@@ -307,6 +317,11 @@ func _physics(dt: float, inp: Dictionary) -> void:
 
 func _play_rules(dt: float, pz: float) -> void:
 	elapsed += dt
+	_rec_t += dt
+	if _rec_t >= 0.1:
+		_rec_t -= 0.1
+		rec_p.append(int(pos))
+		rec_x.append(int(player_x * 100.0))
 	if not time_attack():
 		time -= dt
 	var k: float = kmh()
@@ -424,3 +439,16 @@ func _stats(done: bool) -> Dictionary:
 		"score": int(score), "overtakes": overtakes, "crashes": crashes, "top": roundi(top_kmh), "elapsed": elapsed,
 		"left": maxf(0.0, time), "bonus": 0, "choice": choice, "splits": splits.duplicate(), "stage": stage["id"], "car": car["id"],
 		"diff": diff_id, "mode": mode, "weather": stage["weather"], "time_of_day": stage["time"]}
+
+## Ghost position for the current elapsed time: Vector3(pos, x, active). active = 0 when there is no ghost.
+func ghost_at() -> Vector3:
+	if ghost.is_empty():
+		return Vector3.ZERO
+	var gp: Array = ghost["p"]
+	if gp.size() < 2:
+		return Vector3.ZERO
+	var f: float = elapsed / 0.1
+	var i: int = mini(int(f), gp.size() - 2)
+	var t: float = clampf(f - i, 0.0, 1.0)
+	var gx: Array = ghost["x"]
+	return Vector3(lerpf(float(gp[i]), float(gp[i + 1]), t), lerpf(float(gx[i]), float(gx[i + 1]), t) / 100.0, 1.0)

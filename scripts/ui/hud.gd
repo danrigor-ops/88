@@ -2,7 +2,7 @@ class_name Hud
 extends RefCounted
 ## In-race HUD, drawn over the road view.
 
-static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float) -> void:
+static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float, tag: String = "") -> void:
 	var W: float = Cfg.W
 	var arcade: bool = not r.time_attack()
 	# top bar
@@ -34,6 +34,8 @@ static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float
 	Gx.bar(ci, Rect2(cx2 - 50, Cfg.H - 9, 100, 5), r.rpm, Gx.C_RED if r.rpm > 0.88 else Gx.C_GOLD)
 	# hearts of progress: overtake counter
 	Gx.text(ci, "PASS %d" % r.overtakes, 8, 28, 8, Gx.C_WHITE)
+	if tag != "":
+		Gx.text(ci, tag, 8, 38, 8, Gx.C_GOLD)
 	if r.pop_t > 0.0:
 		Gx.text(ci, r.pop_text, W / 2.0, 54, 8, Gx.C_GOLD, 1)
 	# centre messages
