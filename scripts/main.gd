@@ -50,6 +50,10 @@ func _ready() -> void:
 	_goto("title")
 	if "--race" in args:
 		start_arcade(true)
+		for a in args:
+			if a.begins_with("--stage="):
+				stage_id = a.substr(8)
+				_begin_stage()
 	for a in args:
 		if a.begins_with("--screen="):
 			var sc: String = a.substr(9)

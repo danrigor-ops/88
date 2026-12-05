@@ -17,7 +17,7 @@ An OutRun-inspired retro arcade driving game set in fictionalised 1988 Malaysia,
 ## Tests
 ```
 godot --headless --path . --script tests/sim_test.gd      # bot drives every stage
-godot --headless --path . --script tests/flow_test.gd -- --bot --race   # full journey through the real controller
+godot --headless --path . res://tests/flow_test.tscn -- --bot --race   # full journey through the real controller
 ```
 
 ## Layout

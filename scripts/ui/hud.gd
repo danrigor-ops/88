@@ -28,9 +28,9 @@ static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float
 		ci.draw_rect(Rect2(cx, 12, 1, 10), Gx.C_WHITE)
 	# speed / gear / rpm (bottom centre, clear of touch pads)
 	var cx2: float = W / 2.0
-	Gx.text(ci, "%d" % roundi(r.kmh()), cx2 + 14, Cfg.H - 28, 16, Gx.C_WHITE, 2)
-	Gx.text(ci, "KM/H", cx2 + 18, Cfg.H - 22, 8, Gx.C_DIM)
-	Gx.text(ci, "G%d" % (r.gear + 1), cx2 - 50, Cfg.H - 28, 16, Gx.C_GOLD)
+	Gx.text(ci, "%d" % roundi(r.kmh()), cx2 + 24, Cfg.H - 28, 16, Gx.C_WHITE, 2)
+	Gx.text(ci, "KM/H", cx2 + 28, Cfg.H - 22, 8, Gx.C_DIM)
+	Gx.text(ci, "G%d" % (r.gear + 1), cx2 - 66, Cfg.H - 28, 16, Gx.C_GOLD)
 	Gx.bar(ci, Rect2(cx2 - 50, Cfg.H - 9, 100, 5), r.rpm, Gx.C_RED if r.rpm > 0.88 else Gx.C_GOLD)
 	# hearts of progress: overtake counter
 	Gx.text(ci, "PASS %d" % r.overtakes, 8, 28, 8, Gx.C_WHITE)

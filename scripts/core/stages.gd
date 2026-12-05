@@ -37,7 +37,7 @@ static func _make() -> Array:
 		 "zones": [[0.0, 0.5, "jungle"], [0.5, 0.65, "village"], [0.65, 1.0, "jungle"]],
 		 "next": ["s4a", "s4b"], "map": Vector2(204, 156), "music": "rimba", "blurb": "Heavy rain on a slick jungle road."},
 		{"id": "s4a", "name": "PENANG BRIDGE RUN", "short": "PENANG", "level": 4, "theme": "bridge", "time": "night", "weather": "rain", "rain": 0.55,
-		 "gen": {"segs": 9000, "curve": 2.0, "hill": 8.0, "straight": 0.6}, "seed": 4401, "traffic": 12, "start_time": 100.0, "cp_bonus": 40.0, "cp": [0.25, 0.5, 0.75],
+		 "gen": {"segs": 9000, "curve": 2.0, "hill": 8.0, "straight": 0.6}, "seed": 4401, "traffic": 12, "start_time": 105.0, "cp_bonus": 44.0, "cp": [0.25, 0.5, 0.75],
 		 "zones": [[0.0, 0.2, "city"], [0.2, 0.85, "bridge"], [0.85, 1.0, "city"]],
 		 "next": ["s5"], "map": Vector2(146, 70), "music": "neon", "blurb": "Night crossing in light rain."},
 		{"id": "s4b", "name": "TITIWANGSA RIDGE", "short": "TITIWANGSA", "level": 4, "theme": "highland", "time": "dawn", "weather": "fog", "fog": 0.25,
@@ -45,7 +45,7 @@ static func _make() -> Array:
 		 "zones": [[0.0, 0.4, "pine"], [0.4, 0.7, "rocks"], [0.7, 1.0, "pine"]],
 		 "next": ["s5"], "map": Vector2(178, 88), "music": "pantai", "blurb": "Dawn on the mountain spine. Fast, steep, sharp."},
 		{"id": "s5", "name": "SABAH SUMMIT ROAD", "short": "SABAH", "level": 5, "theme": "mountain", "time": "dusk", "weather": "clear",
-		 "gen": {"segs": 9500, "curve": 4.8, "hill": 48.0, "straight": 0.1}, "seed": 5501, "traffic": 10, "start_time": 110.0, "cp_bonus": 40.0, "cp": [0.25, 0.5, 0.75],
+		 "gen": {"segs": 9500, "curve": 4.8, "hill": 48.0, "straight": 0.1}, "seed": 5501, "traffic": 10, "start_time": 115.0, "cp_bonus": 46.0, "cp": [0.25, 0.5, 0.75],
 		 "zones": [[0.0, 0.3, "jungle"], [0.3, 0.7, "rocks"], [0.7, 1.0, "mountain"]],
 		 "next": [], "map": Vector2(392, 104), "music": "sabah", "blurb": "The final climb up the Sabah summit road."},
 	]
