@@ -289,7 +289,7 @@ func _player(r: Race) -> void:
 	r.car_sy = road_y + 5.0
 	var lean0: int = 0 if absf(r.steer) < 0.22 else (1 if absf(r.steer) < 0.7 else 2)
 	var lean: int = int(signf(r.steer)) * lean0
-	var set: Array = Art.player_set(r.car["id"])
+	var set: Array = Art.player_set(r.car["id"], r.crew_id)
 	var tex: Texture2D = ((set[lean + 2] as Array)[1 if (r.braking or r.state == "over") else 0] as Array)[int(r.wheel_ph / 380.0) & 1]
 	var nt: Color = r.env.tint
 	if r.env.night > 0.3:

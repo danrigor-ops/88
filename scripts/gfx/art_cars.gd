@@ -14,17 +14,21 @@ static func h(s: String) -> Color:
 static func body_w(type: String) -> int:
 	return (DIMS[type] as Array)[0]
 
-static func make(type: String, front: bool, col: Color, lean: int = 0, brake: bool = false, frame: int = 0, band: Color = Color.WHITE) -> Pen:
+const TOP := 10   # extra headroom for open-top occupants and hats
+const BELT := {"p_sedan": 13, "p_hatch": 12, "p_coupe": 11, "p_jeep": 8, "p_mpv": 11, "p_wedge": 10}
+
+static func make(type: String, front: bool, col: Color, lean: int = 0, brake: bool = false, frame: int = 0, band: Color = Color.WHITE, crew: String = "") -> Pen:
 	var d: Array = DIMS[type]
 	var w: int = d[0]
 	var ht: int = d[1]
-	var p := Pen.new(w + PAD * 2, ht + 2)
+	var top: int = TOP if type.begins_with("p_") else 0
+	var p := Pen.new(w + PAD * 2, ht + 2 + top)
 	var dk: Color = U.shade(col, 0.7)
 	var lt: Color = U.shade(col, 1.2)
 	var glass: Color = h("#243f63")
 	var glass_hi: Color = h("#7ab4e2")
 	var sh: int = lean
-	var R := func(x: int, y: int, ww: int, hh: int, c: Color) -> void: p.r(x + PAD, y, ww, hh, c)
+	var R := func(x: int, y: int, ww: int, hh: int, c: Color) -> void: p.r(x + PAD, y + top, ww, hh, c)
 	var lamp := func(x: int, y: int, ww: int, hh: int) -> void:
 		if front:
 			R.call(x - 1, y - 1, ww + 2, hh + 2, Color(1, 0.96, 0.75, 0.25))
@@ -293,4 +297,32 @@ static func make(type: String, front: bool, col: Color, lean: int = 0, brake: bo
 			else:
 				R.call(6, 18, 4, 2, h("#ff3030") if brake else h("#9a1520"))
 				R.call(5, 21, 6, 3, h("#f4f4f0"))
+	if type.begins_with("p_"):
+		_open_top(p, R, type, w, col, lean, frame, crew)
 	return p
+
+## Turn a closed body into a convertible: cut the cabin away and seat the crew.
+static func _open_top(p: Pen, R: Callable, type: String, w: int, col: Color, sh: int, frame: int, crew: String) -> void:
+	var belt: int = BELT[type]
+	var dk: Color = U.shade(col, 0.7)
+	var lt: Color = U.shade(col, 1.2)
+	p.img.fill_rect(Rect2i(0, 0, p.img.get_width(), belt + TOP), Color(0, 0, 0, 0))
+	if type == "p_mpv":
+		R.call(2, belt - 1, w - 4, 2, col)
+	# windscreen frame seen above the seats
+	R.call(6 + sh, belt - 6, w - 12, 5, h("#243f63"))
+	R.call(8 + sh, belt - 5, 6, 1, h("#7ab4e2"))
+	R.call(6 + sh, belt - 7, w - 12, 1, h("#2a2a30"))
+	R.call(6 + sh, belt - 6, 1, 5, h("#2a2a30"))
+	R.call(w - 7 + sh, belt - 6, 1, 5, h("#2a2a30"))
+	if type == "p_jeep":
+		R.call(4, belt - 14, 2, 14, h("#2a2a30"))      # roll bar
+		R.call(w - 6, belt - 14, 2, 14, h("#2a2a30"))
+		R.call(4, belt - 14, w - 8, 2, h("#2a2a30"))
+	# rear deck and seat backs
+	R.call(2, belt - 2, w - 4, 3, col)
+	R.call(2, belt - 2, w - 4, 1, lt)
+	R.call(w / 2 - 14 + sh, belt - 4, 11, 3, dk)
+	R.call(w / 2 + 3 + sh, belt - 4, 11, 3, dk)
+	if crew != "":
+		ArtCrew.draw(R, crew, w, belt - 1, sh, frame)

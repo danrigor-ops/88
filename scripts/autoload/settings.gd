@@ -8,6 +8,8 @@ var difficulty: String = "normal"
 var car_id: String = "kampung"
 var station: int = 0
 var unlocked_cars: Array = ["kampung"]
+var crew_id: String = "locals"
+var unlocked_crews: Array = ["locals"]
 var seen_stages: Array = []
 var best: Dictionary = {}            # "stage|car" -> best time (time attack)
 var high_scores: Dictionary = {}     # stage id -> score
@@ -32,7 +34,7 @@ func load_save() -> void:
 
 func save() -> void:
 	var d := {}
-	for k in ["music_vol", "sfx_vol", "difficulty", "car_id", "station", "unlocked_cars", "seen_stages", "best", "high_scores", "achievements", "stats", "endings"]:
+	for k in ["music_vol", "sfx_vol", "difficulty", "car_id", "crew_id", "unlocked_crews", "station", "unlocked_cars", "seen_stages", "best", "high_scores", "achievements", "stats", "endings", "touch_ui"]:
 		d[k] = get(k)
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f != null:
@@ -49,5 +51,14 @@ func award(id: String) -> bool:
 	if id in achievements:
 		return false
 	achievements.append(id)
+	save()
+	return true
+
+var touch_ui: bool = false
+
+func unlock_crew(id: String) -> bool:
+	if id in unlocked_crews:
+		return false
+	unlocked_crews.append(id)
 	save()
 	return true

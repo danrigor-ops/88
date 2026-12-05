@@ -22,6 +22,7 @@ var stage: Dictionary
 var car: Dictionary
 var diff: Dictionary
 var diff_id: String = "normal"
+var crew_id: String = "locals"
 var mode: String = "arcade"       # arcade | time_attack | demo
 var env: Env
 var road: RoadModel
