@@ -23,6 +23,10 @@ const ACH := [
 	{"id": "endless3", "name": "ENDLESS ROAD", "desc": "Survive 3 stages in Endless."},
 	{"id": "ghost", "name": "RACE YOURSELF", "desc": "Beat your own ghost in time attack."},
 	{"id": "paints", "name": "FRESH COAT", "desc": "Unlock four paint jobs."},
+	{"id": "rival1", "name": "RIVAL DOWN", "desc": "Beat a rival to the finish."},
+	{"id": "rivals4", "name": "KING OF THE ROAD", "desc": "Beat all four rivals."},
+	{"id": "upg1", "name": "TUNER", "desc": "Buy your first upgrade."},
+	{"id": "upgmax", "name": "FULLY LOADED", "desc": "Max out one upgrade."},
 	{"id": "ot500", "name": "ROAD HOG", "desc": "Overtake 500 vehicles in total."},
 ]
 
@@ -88,6 +92,16 @@ static func after_race(res: Dictionary, stage: Dictionary, car: Dictionary, mode
 	S.stats["crashes"] = int(S.stats.get("crashes", 0)) + int(res["crashes"])
 	var done: bool = bool(res["done"])
 	var got: Array = []
+	var earned: int = int(float(res["score"]) / 40.0)
+	S.money = int(S.money) + earned
+	res["money"] = earned
+	if bool(res.get("rival_beaten", false)):
+		got.append("rival1")
+		var rid: String = String(res.get("rival", ""))
+		if rid != "" and not (rid in S.rivals_beaten):
+			S.rivals_beaten.append(rid)
+		if (S.rivals_beaten as Array).size() >= 4:
+			got.append("rivals4")
 	if done:
 		got.append("first")
 		if int(res["crashes"]) == 0:

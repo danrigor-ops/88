@@ -34,6 +34,10 @@ static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float
 	Gx.bar(ci, Rect2(cx2 - 50, Cfg.H - 9, 100, 5), r.rpm, Gx.C_RED if r.rpm > 0.88 else Gx.C_GOLD)
 	# hearts of progress: overtake counter
 	Gx.text(ci, "PASS %d" % r.overtakes, 8, 28, 8, Gx.C_WHITE)
+	if r.rival != null and r.state == "playing":
+		var gap_m: float = (r.rival.z - (r.pos + Cfg.PLAYER_Z)) / 240.0
+		var ahead: bool = gap_m > 0.0
+		Gx.text(ci, "%s %s%dM" % [String(r.rival.def["short"]), "+" if ahead else "-", int(absf(gap_m))], 8, 48, 8, Gx.C_RED if ahead else Gx.C_CYAN)
 	if tag != "":
 		Gx.text(ci, tag, 8, 38, 8, Gx.C_GOLD)
 	if r.pop_t > 0.0:

@@ -12,6 +12,8 @@ An OutRun-inspired retro arcade driving game set in fictionalised 1988 Malaysia,
 - 5-stage journey with branching junctions (steer left or right through the final gantry): 8 stages, 4 distinct routes, day / dusk / dawn / night, rain, fog.
 - Six unlockable open-top cars and ten unlockable driver crews (Dracula, Frankenstein, mummy, werewolf, pontianak and more).
 - **Daily Challenge** (same stage and rule twist for everyone each day, with a streak), **Endless Run** (chain random stages with growing traffic) and **Time Attack with a ghost** of your best run.
+- **Story and rivals:** every journey stage opens with a short briefing and a named rival (Datuk Rocket, Rimba Rani, Tiger Tok, Raja Gunung) who races you to the finish; beat them for bonus points and ringgit.
+- **Upgrades:** earn RM from every race and spend it on engine, tyres, brakes and a lucky charm for each car.
 - Eight paint jobs unlocked through play, picked in the garage (C key).
 - Time attack with saved best times, three difficulties, achievements, route map, endings and credits.
 - Retro radio with five synthesised stations; separate music and SFX volume.

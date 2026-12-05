@@ -23,6 +23,8 @@ var car: Dictionary
 var diff: Dictionary
 var diff_id: String = "normal"
 var crew_id: String = "locals"
+var rival: Rival = null
+var rival_beaten: bool = false
 var paint: String = ""             # hex colour override, "" = stock
 var rec_p: Array = []              # ghost recording (10 Hz)
 var rec_x: Array = []
@@ -134,6 +136,9 @@ func reset() -> void:
 	crashes = 0
 	top_kmh = 0.0
 	cp_idx = 0
+	rival_beaten = false
+	if rival != null:
+		rival.reset()
 	splits.clear()
 	rec_p.clear()
 	rec_x.clear()
@@ -222,6 +227,9 @@ func update(dt: float, inp: Dictionary) -> void:
 	_physics(dt, i)
 	var pz: float = pos + Cfg.PLAYER_Z
 	traffic.update(dt, player_x, pz, state == "playing")
+	if rival != null:
+		rival.started = state == "playing" or state == "done" or state == "over"
+		rival.update(dt, self)
 	fx.update(dt)
 	if state == "playing":
 		_play_rules(dt, pz)
@@ -331,6 +339,7 @@ func _play_rules(dt: float, pz: float) -> void:
 	if dp > 0.0:
 		score += dp / Cfg.UNITS_PER_KM * 500.0
 	_collide_cars()
+	_rival_rules(pz)
 	_collide_roadside(int((prev_pos + Cfg.PLAYER_Z) / Cfg.SEG_LEN), int(pz / Cfg.SEG_LEN))
 	while cp_idx < road.checkpoints.size() and pos >= road.checkpoints[cp_idx]:
 		var bonus: float = float(stage["cp_bonus"]) * float(diff["bonus"])
@@ -404,6 +413,24 @@ func _collide_roadside(a: int, b: int) -> void:
 				_crash(-signf(float(sp["off"])))
 				return
 
+func attach_rival(def: Dictionary) -> void:
+	rival = Rival.new(def, road, diff_id)
+
+func _rival_rules(pz: float) -> void:
+	if rival == null:
+		return
+	var rel: float = rival.z - pz
+	if rival.prev_rel > 0.0 and rel <= 0.0 and absf(player_x - rival.x) < 1.3:
+		add_score(500.0, "RIVAL PASSED +500")
+		overtake.emit("RIVAL")
+	elif rival.prev_rel < 0.0 and rel >= 0.0:
+		pop_text = "RIVAL AHEAD!"
+		pop_t = 1.2
+	rival.prev_rel = rel
+	if absf(rel) < 420.0 and absf(player_x - rival.x) < 0.42 and invuln <= 0.0:
+		_crash(signf(player_x - rival.x) if player_x != rival.x else 1.0)
+		rival.speed *= 0.55
+
 func _crash(dir: float) -> void:
 	if invuln > 0.0:
 		return
@@ -423,11 +450,16 @@ func _finish() -> void:
 	end_t = 0.0
 	crossed_finish = true
 	choice = 0 if player_x < 0.0 else 1
+	if rival != null and not rival.finished:
+		rival_beaten = true
+		add_score(2000.0, "RIVAL BEATEN +2000")
 	var left: int = 0 if time_attack() else floori(time)
 	var bonus: int = left * 100
 	add_score(float(bonus))
 	result = _stats(true)
 	result["bonus"] = bonus
+	result["rival"] = rival.def["id"] if rival != null else ""
+	result["rival_beaten"] = rival_beaten
 	result["left"] = left
 	result["score"] = int(score)
 	for k in 40:

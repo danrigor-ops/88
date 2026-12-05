@@ -219,6 +219,22 @@ func _draw() -> void:
 				_blit(tex2, xi + car.offset * wi - dw2 / 2.0, yi - dh2, dw2, dh2, clip_y, c2)
 				if e.night > 0.3 and dw2 > 6.0:
 					_car_lights(car, xi + car.offset * wi, yi - dh2 * 0.45, dw2, clip_y)
+		if r.rival != null and road.find(r.rival.z) == i:
+			var rv: Rival = r.rival
+			var rcar: Dictionary = Cars.get_car(String(rv.def["car"]))
+			var rset: Array = Art.player_set(String(rv.def["car"]), String(rv.def["crew"]), String(rv.def["color"]))
+			var rl: int = int(roundf(rv.lean * 1.0))
+			var rtex: Texture2D = ((rset[2 + rl] as Array)[1 if rv.braking else 0] as Array)[int(rv.z / 380.0) & 1]
+			var rpc: float = fposmod(rv.z, sl) / sl
+			var rwi: float = lerpf(w1, road.sw2[i], rpc)
+			var rxi: float = lerpf(a1, road.sx2[i], rpc)
+			var ryi: float = lerpf(b1, road.sy2[i], rpc)
+			var rdw: float = 0.5 * rwi * rtex.get_width() / float(ArtCars.body_w(String(rcar["type"])))
+			var rdh: float = rdw * rtex.get_height() / rtex.get_width()
+			if rdw >= 2.0 and rdw < 1100.0:
+				var rc: Color = e.tint.lerp(Color.WHITE, 0.55 * night_k)
+				rc.a = 1.0 - fg * 0.4
+				_blit(rtex, rxi + rv.x * rwi - rdw / 2.0, ryi - rdh, rdw, rdh, clip_y, rc)
 		var gs: Vector3 = r.ghost_at()
 		if gs.z > 0.0 and road.find(gs.x) == i and r.state == "playing":
 			var gset: Array = Art.player_set(r.car["id"], r.crew_id, r.paint)

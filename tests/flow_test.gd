@@ -17,5 +17,5 @@ func _ready() -> void:
 			print("f=%d screen=%s stage=%s score=%d t=%ds" % [frames, m.screen, m.race.stage["id"], int(m.journey["score"]), (Time.get_ticks_msec() - t0) / 1000])
 		if m.screen == "ending":
 			break
-	print("ending reached: ", m.screen == "ending", " path=", m.journey["path"], " cars=", Settings.unlocked_cars, " crews=", Settings.unlocked_crews, " ach=", Settings.achievements.size())
+	print("ending reached: ", m.screen == "ending", " path=", m.journey["path"], " cars=", Settings.unlocked_cars, " crews=", Settings.unlocked_crews, " ach=", Settings.achievements.size(), " rivals_beaten=", Settings.rivals_beaten, " money=", Settings.money)
 	get_tree().quit(0 if m.screen == "ending" else 1)

@@ -24,6 +24,9 @@ var daily_info: Dictionary = {}
 var endless: Dictionary = {"stages": 0, "score": 0, "carry": 0.0}
 var had_ghost: bool = false
 var paint_i: int = 0
+var story_t: float = 0.0
+var rival_line: String = ""
+var shop_msg: String = ""
 var ta_list: Array = []
 var title_t: float = 0.0
 var credits_t: float = 0.0
@@ -65,6 +68,8 @@ func _ready() -> void:
 			if sc == "ending":
 				journey = {"path": ["s1", "s2a", "s3a", "s4a", "s5"], "score": 123456, "crashes": 3, "overtakes": 80}
 			_goto(sc)
+		if a.begins_with("--money="):
+			Settings.money = int(a.substr(8))
 		if a.begins_with("--unlock-all"):
 			for c: Dictionary in Cars.LIST:
 				if not (c["id"] in Settings.unlocked_cars):
@@ -91,7 +96,11 @@ func _register_inputs() -> void:
 func _make_race(sid: String, car_id: String, m: String) -> Race:
 	var rm: String = "time_attack" if m == "time_attack" else "arcade"
 	var dk: String = "hard" if m == "daily" else Settings.difficulty
-	var r := Race.new(Stages.get_stage(sid), Cars.get_car(car_id), dk, rm, mods)
+	var m2: Dictionary = mods.duplicate()
+	var cm: Dictionary = Settings.charm_mods(car_id)
+	for k in cm:
+		m2[k] = float(m2.get(k, 1.0)) * float(cm[k])
+	var r := Race.new(Stages.get_stage(sid), Settings.upgraded_car(Cars.get_car(car_id)), dk, rm, m2)
 	r.crew_id = Settings.crew_id if Settings.crew_id in Settings.unlocked_crews else "locals"
 	r.paint = Meta.paint_color(Settings.paint) if Settings.paint in Settings.unlocked_paints else ""
 	r.said.connect(_on_said)
@@ -158,7 +167,7 @@ func _endless_pick(prev: String) -> String:
 	ids.erase(prev)
 	return String(ids[randi() % ids.size()])
 
-func _begin_stage() -> void:
+func _begin_stage(story: bool = true) -> void:
 	var cid: String = Settings.car_id
 	if not (cid in Settings.unlocked_cars):
 		cid = "kampung"
@@ -173,6 +182,9 @@ func _begin_stage() -> void:
 			had_ghost = true
 	if mode == "endless" and float(endless["carry"]) > 0.0:
 		r.time = float(endless["carry"])
+	if mode == "arcade" or mode == "daily":
+		r.attach_rival(Story.rival_for(stage_id))
+	rival_line = ""
 	_set_race(r)
 	if not (stage_id in Settings.seen_stages):
 		Settings.seen_stages.append(stage_id)
@@ -185,7 +197,11 @@ func _begin_stage() -> void:
 	new_best = false
 	Sfx.play_station(String(race.stage["music"]))
 	Sfx.station = Sfx.STATION_IDS.find(String(race.stage["music"]))
-	_goto("race")
+	if story and mode == "arcade" and not ("--bot" in args):
+		story_t = 0.0
+		_goto("story")
+	else:
+		_goto("race")
 
 func _on_said(_t: String, sub: String) -> void:
 	if sub.begins_with("beep"):
@@ -199,6 +215,8 @@ func _on_finished() -> void:
 	if mode == "endless":
 		res["endless_stages"] = int(endless["stages"]) + 1
 	notices = Meta.after_race(res, race.stage, race.car, mode)
+	if race.rival != null:
+		rival_line = Story.banter(String(race.rival.def["id"]), race.rival_beaten)
 	if mode == "daily":
 		_record_daily(int(res["score"]))
 	elif mode == "endless":
@@ -233,6 +251,8 @@ func _on_time_up() -> void:
 	if mode == "endless":
 		race.result["endless_stages"] = int(endless["stages"])
 	notices = Meta.after_race(race.result, race.stage, race.car, mode)
+	if race.rival != null:
+		rival_line = Story.banter(String(race.rival.def["id"]), false)
 	if mode == "endless":
 		endless["score"] = int(endless["score"]) + int(race.result["score"])
 		_record_endless()
@@ -273,12 +293,11 @@ func _goto(s: String) -> void:
 			_start_demo_if_needed()
 			Sfx.play_station(Sfx.station_id())
 			menu = [
-				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"},
+				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
 				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "ACHIEVEMENTS"}, {"id": "options", "label": "OPTIONS"},
-				{"id": "radio", "label": "RADIO"},
 			]
 		"options":
-			menu = [{"id": "music", "label": "MUSIC"}, {"id": "sfx", "label": "SFX"}, {"id": "diff", "label": "DIFFICULTY"}, {"id": "touch", "label": "TOUCH PAD"}, {"id": "back", "label": "BACK"}]
+			menu = [{"id": "music", "label": "MUSIC"}, {"id": "sfx", "label": "SFX"}, {"id": "radio", "label": "RADIO"}, {"id": "diff", "label": "DIFFICULTY"}, {"id": "touch", "label": "TOUCH PAD"}, {"id": "back", "label": "BACK"}]
 		"pause":
 			menu = [{"id": "resume", "label": "RESUME"}, {"id": "retry", "label": "RESTART STAGE"}, {"id": "radio", "label": "RADIO"}, {"id": "options", "label": "OPTIONS"}, {"id": "quit", "label": "QUIT TO TITLE"}]
 		"result":
@@ -292,6 +311,13 @@ func _goto(s: String) -> void:
 			for st: Dictionary in ta_list:
 				menu.append({"id": "ta:" + String(st["id"]), "label": String(st["name"])})
 			menu.append({"id": "back", "label": "BACK"})
+		"shop":
+			menu = []
+			for u: Dictionary in Settings.UPG:
+				menu.append({"id": "up:" + String(u["id"]), "label": String(u["name"])})
+			menu.append({"id": "back", "label": "BACK"})
+		"story":
+			menu = []
 		"garage":
 			garage_i = maxi(0, Cars.LIST.find(Cars.get_car(Settings.car_id)))
 			crew_i = maxi(0, ArtCrew.CREWS.find(ArtCrew.get_crew(Settings.crew_id)))
@@ -359,8 +385,13 @@ func _layout_menu() -> void:
 			step = 17.0
 		"result":
 			x0 = 165.0
-			y0 = 200.0
-			step = 18.0
+			y0 = 204.0
+			step = 17.0
+		"shop":
+			x0 = 16.0
+			y0 = 64.0
+			wd = 276.0
+			step = 24.0
 		_:
 			x0 = W / 2.0 - wd / 2.0
 			y0 = 100.0
@@ -379,6 +410,8 @@ func activate(id: String) -> void:
 			start_arcade(true)
 		"ta":
 			_goto("tasel")
+		"shop":
+			_goto("shop")
 		"daily":
 			start_daily()
 		"endless":
@@ -417,9 +450,9 @@ func activate(id: String) -> void:
 				start_endless()
 			elif mode == "daily":
 				seed(int(daily_info["day"]))
-				_begin_stage()
+				_begin_stage(false)
 			else:
-				_begin_stage()
+				_begin_stage(false)
 		"quit":
 			paused = false
 			mods = {}
@@ -438,10 +471,36 @@ func activate(id: String) -> void:
 			_goto("ending")
 		"music", "sfx", "diff", "touch":
 			adjust(id, 1)
+		_:
+			if id.begins_with("up:"):
+				_buy(id.substr(3))
 
 var _prev_screen: String = "title"
 
+func _buy(uid: String) -> void:
+	var cid: String = Settings.car_id
+	if Settings.buy_upgrade(cid, uid):
+		shop_msg = "UPGRADED!"
+		Sfx.play("unlock")
+		Settings.award("upg1")
+		if Settings.upg_level(cid, uid) >= Settings.UPG_MAX:
+			Settings.award("upgmax")
+		Settings.save()
+	elif Settings.upg_level(cid, uid) >= Settings.UPG_MAX:
+		shop_msg = "ALREADY MAXED"
+		Sfx.play("back")
+	else:
+		shop_msg = "NOT ENOUGH RM"
+		Sfx.play("back")
+
 func adjust(id: String, dir: int) -> void:
+	if id.begins_with("up:") or (screen == "shop" and id == "back"):
+		var ul: Array = Settings.unlocked_cars
+		var i: int = ul.find(Settings.car_id)
+		Settings.car_id = String(ul[posmod(i + dir, ul.size())])
+		Settings.save()
+		Sfx.play("move")
+		return
 	match id:
 		"music":
 			Settings.music_vol = clampf(snappedf(Settings.music_vol + dir * 0.1, 0.1), 0.0, 1.0)
@@ -520,6 +579,9 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("back"):
 				Sfx.play("back")
 				_goto("title")
+		"story":
+			if event.is_action_pressed("accept") or event.is_action_pressed("back"):
+				_story_advance()
 		"map", "ach":
 			if screen == "ach" and event.is_action_pressed("steer_left"):
 				ach_page -= 1
@@ -586,6 +648,9 @@ func _click(p: Vector2) -> void:
 		elif Rect2(W / 2.0 - 40, 246, 80, 18).has_point(p):
 			_goto("title")
 		return
+	if screen == "story":
+		_story_advance()
+		return
 	if screen == "ach":
 		if p.y > H - 40:
 			_goto("title")
@@ -612,6 +677,23 @@ func _click(p: Vector2) -> void:
 			else:
 				activate(id)
 			return
+
+func _story_lines() -> Array:
+	return Story.beat(String(race.stage["id"]))["lines"]
+
+func _story_total_chars() -> int:
+	var n: int = 0
+	for ln: Array in _story_lines():
+		n += String(ln[1]).length()
+	return n
+
+func _story_advance() -> void:
+	if story_t * 32.0 < _story_total_chars():
+		story_t = 999.0
+		Sfx.play("move", 0.5)
+	else:
+		Sfx.play("select")
+		_goto("race")
 
 func _garage_pick() -> void:
 	var c: Dictionary = Cars.LIST[garage_i]
@@ -676,6 +758,9 @@ func _physics_process(dt: float) -> void:
 				Sfx.engine(0.2, false, 0.0)
 		"pause":
 			Sfx.engine(0.2, false, 0.0)
+		"story":
+			story_t += dt
+			Sfx.engine(0.2, false, 0.0)
 		"credits":
 			credits_t += dt
 			race.update(dt, {})
@@ -721,6 +806,10 @@ func _draw_ui(ci: CanvasItem) -> void:
 			_draw_result(ci)
 		"garage":
 			_draw_garage(ci)
+		"shop":
+			_draw_shop(ci)
+		"story":
+			_draw_story(ci)
 		"map":
 			_draw_map(ci)
 		"ach":
@@ -773,6 +862,7 @@ func _draw_title(ci: CanvasItem) -> void:
 	var best_total: int = 0
 	for k in Settings.high_scores:
 		best_total += int(Settings.high_scores[k])
+	Gx.text(ci, "RM %d" % Settings.money, W - 8, H - 24, 8, Gx.C_GOLD, 2)
 	if best_total > 0:
 		Gx.text(ci, "TOTAL BEST %d" % best_total, 8, H - 12, 8, Gx.C_CYAN)
 
@@ -793,6 +883,8 @@ func _draw_options(ci: CanvasItem) -> void:
 				Gx.text(ci, Settings.difficulty.to_upper(), r.end.x - 6, r.position.y + 4, 8, Gx.C_CYAN, 2)
 			"touch":
 				Gx.text(ci, "ON" if Settings.touch_ui else "OFF", r.end.x - 6, r.position.y + 4, 8, Gx.C_CYAN, 2)
+			"radio":
+				Gx.text(ci, Sfx.station_name(), r.end.x - 6, r.position.y + 4, 8, Gx.C_CYAN, 2)
 	Gx.text(ci, "LEFT/RIGHT TO CHANGE", W / 2.0, H - 24, 8, Gx.C_DIM, 1)
 
 func _draw_touch(ci: CanvasItem) -> void:
@@ -820,8 +912,9 @@ func _draw_result(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.78))
 	Gx.text(ci, "STAGE COMPLETE" if done else ("RUN OVER" if mode == "endless" else "GAME OVER"), W / 2.0, 14, 16, Gx.C_GOLD if done else Gx.C_RED, 1)
 	Gx.text(ci, String(race.stage["name"]), W / 2.0, 36, 8, Gx.C_WHITE, 1)
-	var y: float = 54.0
+	var y: float = 50.0
 	var rows: Array = []
+	Gx.text(ci, "+RM %d" % int(res.get("money", 0)), W - 10, 14, 8, Gx.C_GOLD, 2)
 	if mode == "daily":
 		var dbest: int = int(Settings.daily.get(String(daily_info["date"]), 0))
 		rows = [["DAILY", String(daily_info["name"])], ["DISTANCE", "%.1f / %.1f KM" % [float(res["km"]), float(res["total"])]], ["OVERTAKES", str(int(res["overtakes"]))],
@@ -846,17 +939,22 @@ func _draw_result(ci: CanvasItem) -> void:
 	for r in rows:
 		Gx.text(ci, String(r[0]), 110, y, 8, Gx.C_CYAN)
 		Gx.text(ci, String(r[1]), 370, y, 8, Gx.C_WHITE if r[1] != "NEW RECORD!" else Gx.C_GOLD, 2)
-		y += 14.0
+		y += 12.0
 	if done and mode == "arcade" and Stages.has_fork(race.stage):
 		var nx: Array = race.stage["next"]
 		var pick: String = String(nx[clampi(race.choice, 0, 1)])
-		Gx.text(ci, "JUNCTION: %s" % ("LEFT" if race.choice == 0 else "RIGHT"), W / 2.0, y + 4, 8, Gx.C_GOLD, 1)
-		Gx.text(ci, "NEXT: " + String(Stages.get_stage(pick)["name"]), W / 2.0, y + 16, 8, Gx.C_WHITE, 1)
-	var ny: float = 176.0
+		Gx.text(ci, "JUNCTION: %s" % ("LEFT" if race.choice == 0 else "RIGHT"), W / 2.0, y + 2, 8, Gx.C_GOLD, 1)
+		Gx.text(ci, "NEXT: " + String(Stages.get_stage(pick)["name"]), W / 2.0, y + 12, 8, Gx.C_WHITE, 1)
+	if race.rival != null:
+		var beaten: bool = race.rival_beaten
+		Gx.text(ci, "%s: \"%s\"" % [String(race.rival.def["short"]), rival_line], W / 2.0, 168, 8, Gx.C_CYAN if beaten else Gx.C_RED, 1)
+		if beaten:
+			Gx.text(ci, "RIVAL BEATEN!", W / 2.0, 156, 8, Gx.C_GOLD, 1)
+	var ny: float = 182.0
 	for n: Dictionary in notices:
 		Gx.text(ci, _notice_tag(n) + String(n["text"]), W / 2.0, ny, 8, Gx.C_GOLD, 1)
 		ny += 10.0
-		if ny > 196.0:
+		if ny > 200.0:
 			break
 	_draw_menu(ci)
 
@@ -869,6 +967,71 @@ func _notice_tag(n: Dictionary) -> String:
 		"paint":
 			return "NEW PAINT: "
 	return "ACHIEVEMENT: "
+
+func _draw_story(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.88))
+	var beat: Dictionary = Story.beat(String(race.stage["id"]))
+	var crew: String = race.crew_id
+	ci.draw_texture_rect(ArtCrew.portrait(crew, int(title_t * 3.0) & 1), Rect2(20, 14, 96, 60), false, Color.WHITE)
+	var rv: Dictionary = race.rival.def if race.rival != null else Story.rival_for(String(race.stage["id"]))
+	ci.draw_texture_rect(ArtCrew.portrait(String(rv["crew"]), int(title_t * 3.0) & 1), Rect2(364, 14, 96, 60), false, Color.WHITE)
+	Gx.text(ci, "VS", W / 2.0, 34, 16, Gx.C_RED, 1)
+	Gx.text(ci, "YOU", 68, 78, 8, Gx.C_CYAN, 1)
+	Gx.text(ci, String(rv["name"]), 412, 78, 8, Gx.C_GOLD, 1)
+	Gx.text(ci, String(beat["title"]), W / 2.0, 92, 16, Gx.C_GOLD, 1)
+	var budget: int = int(story_t * 32.0)
+	var y: float = 118.0
+	for ln: Array in beat["lines"]:
+		var txt: String = Story.fill(String(ln[1]), crew)
+		var who: String = Story.fill(String(ln[0]), crew)
+		var shown: int = clampi(budget, 0, txt.length())
+		budget -= txt.length()
+		if shown <= 0 and budget < 0:
+			break
+		if who != "":
+			Gx.text(ci, who, 28, y, 8, Gx.C_CYAN)
+		Gx.text(ci, txt.substr(0, shown), 28, y + 10, 8, Gx.C_WHITE)
+		y += 26.0
+	if story_t * 32.0 >= _story_total_chars() and int(title_t * 2.0) % 2 == 0:
+		Gx.text(ci, "PRESS ENTER", W / 2.0, H - 14, 8, Gx.C_WHITE, 1)
+
+func _draw_shop(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.12))
+	Gx.text(ci, "UPGRADES", W / 2.0, 8, 16, Gx.C_GOLD, 1)
+	var cid: String = Settings.car_id
+	var cdef: Dictionary = Cars.get_car(cid)
+	Gx.text(ci, "RM %d" % Settings.money, W - 10, 12, 8, Gx.C_GOLD, 2)
+	Gx.text(ci, "< %s >" % String(cdef["name"]), 150, 34, 8, Gx.C_WHITE, 1)
+	for i in menu.size():
+		var r: Rect2 = menu_rects[i]
+		var on: bool = i == sel
+		if on:
+			ci.draw_rect(r, Color(0.9, 0.2, 0.2, 0.35))
+		var id: String = String(menu[i]["id"])
+		if id == "back":
+			Gx.text(ci, "BACK", r.position.x + 6, r.position.y + 8, 8, Gx.C_GOLD if on else Gx.C_WHITE)
+			continue
+		var uid: String = id.substr(3)
+		var lv: int = Settings.upg_level(cid, uid)
+		Gx.text(ci, String(menu[i]["label"]), r.position.x + 6, r.position.y + 2, 8, Gx.C_GOLD if on else Gx.C_WHITE)
+		Gx.text(ci, String(Settings.UPG[i]["desc"]), r.position.x + 6, r.position.y + 12, 8, Gx.C_DIM)
+		for k in Settings.UPG_MAX:
+			ci.draw_rect(Rect2(r.end.x - 84 + k * 14, r.position.y + 4, 11, 8), Gx.C_GOLD if k < lv else Color(0.2, 0.22, 0.32))
+		Gx.text(ci, "MAX" if lv >= Settings.UPG_MAX else "RM %d" % Settings.upg_cost(cid, uid), r.end.x - 6, r.position.y + 14, 8, Gx.C_CYAN, 2)
+	var set: Array = Art.player_set(cid, Settings.crew_id, Meta.paint_color(Settings.paint) if Settings.paint in Settings.unlocked_paints else "")
+	var tex: Texture2D = ((set[2] as Array)[0] as Array)[int(title_t * 4.0) & 1]
+	var w: float = tex.get_width() * 2.4
+	var h: float = tex.get_height() * 2.4
+	ci.draw_texture_rect(tex, Rect2(380 - w / 2.0, 150 - h, w, h), false, Color.WHITE)
+	var up: Dictionary = Settings.upgraded_car(cdef)
+	var y: float = 168.0
+	for st in [["TOP", "top"], ["ACCEL", "acc"], ["STEER", "steer"], ["GRIP", "grip"], ["BRAKE", "brake"]]:
+		Gx.text(ci, String(st[0]), 300, y, 8, Gx.C_CYAN)
+		Gx.bar(ci, Rect2(356, y + 1, 110, 7), clampf((float(up[st[1]]) - 0.6) / 0.9, 0.05, 1.0), Gx.C_GOLD)
+		y += 12.0
+	if shop_msg != "":
+		Gx.text(ci, shop_msg, 150, 242, 8, Gx.C_RED if shop_msg.begins_with("NOT") or shop_msg.begins_with("ALREADY") else Gx.C_CYAN, 1)
+	Gx.text(ci, "UP/DN CHOOSE  ENTER BUY  L/R CAR", W / 2.0, H - 12, 8, Gx.C_DIM, 1)
 
 func _draw_garage(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.04, 0.05, 0.14))
@@ -994,6 +1157,7 @@ func _draw_ending(ci: CanvasItem) -> void:
 	for line: String in e["text"]:
 		Gx.text(ci, line, W / 2.0, y, 8, Gx.C_WHITE, 1)
 		y += 14.0
+	Gx.text(ci, "RIVALS BEATEN %d / 4" % Settings.rivals_beaten.size(), W / 2.0, 134, 8, Gx.C_GOLD, 1)
 	Gx.text(ci, "FINAL SCORE %d" % int(journey["score"]), W / 2.0, 150, 16, Gx.C_CYAN, 1)
 	Gx.text(ci, "CRASHES %d   ROUTE %s" % [int(journey["crashes"]), " > ".join(journey["path"]).to_upper()], W / 2.0, 176, 8, Gx.C_DIM, 1)
 	var ny: float = 194.0
