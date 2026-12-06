@@ -14,7 +14,7 @@ signal gear_changed
 const DIFF := {
 	"easy": {"name": "EASY", "time": 1.25, "bonus": 1.2, "traffic": 0.7, "cent": 0.82, "crash": 0.8, "onc": 0.28},
 	"normal": {"name": "NORMAL", "time": 1.0, "bonus": 1.0, "traffic": 1.0, "cent": 1.0, "crash": 1.0, "onc": 0.36},
-	"hard": {"name": "HARD", "time": 0.85, "bonus": 0.9, "traffic": 1.3, "cent": 1.15, "crash": 1.25, "onc": 0.44},
+	"hard": {"name": "HARD", "time": 0.92, "bonus": 0.95, "traffic": 1.2, "cent": 1.1, "crash": 1.15, "onc": 0.42},
 }
 const GEAR_AT := [0.0, 0.14, 0.30, 0.50, 0.72]
 
