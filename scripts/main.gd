@@ -849,7 +849,18 @@ func _draw_menu(ci: CanvasItem, with_best: bool = false) -> void:
 			if Settings.best.has(key):
 				Gx.text(ci, U.fmt_time(float(Settings.best[key])), r.end.x - 4, r.position.y + 4, 8, Gx.C_CYAN, 2)
 
+var _art_cache: Dictionary = {}
+
+func _art(name: String) -> Texture2D:
+	if not _art_cache.has(name):
+		var path: String = "res://assets/art/%s.png" % name
+		_art_cache[name] = load(path) if ResourceLoader.exists(path) else null
+	return _art_cache[name]
+
 func _draw_title(ci: CanvasItem) -> void:
+	var key: Texture2D = _art("title")
+	if key != null:
+		ci.draw_texture_rect(key, Rect2(0, 0, W, H), false, Color.WHITE)
 	ci.draw_rect(Rect2(0, 0, W, 90), Color(0, 0, 0, 0.35))
 	var bob: float = sin(title_t * 2.0) * 2.0
 	Gx.text(ci, "HIGHWAY", 26, 14 + bob, 24, Gx.C_GOLD)
@@ -974,7 +985,11 @@ func _draw_story(ci: CanvasItem) -> void:
 	var crew: String = race.crew_id
 	ci.draw_texture_rect(ArtCrew.portrait(crew, int(title_t * 3.0) & 1), Rect2(20, 14, 96, 60), false, Color.WHITE)
 	var rv: Dictionary = race.rival.def if race.rival != null else Story.rival_for(String(race.stage["id"]))
-	ci.draw_texture_rect(ArtCrew.portrait(String(rv["crew"]), int(title_t * 3.0) & 1), Rect2(364, 14, 96, 60), false, Color.WHITE)
+	var rtex: Texture2D = _art("rival_" + String(rv["id"]))
+	if rtex != null:
+		ci.draw_texture_rect(rtex, Rect2(400, 6, 64, 64), false, Color.WHITE)
+	else:
+		ci.draw_texture_rect(ArtCrew.portrait(String(rv["crew"]), int(title_t * 3.0) & 1), Rect2(364, 14, 96, 60), false, Color.WHITE)
 	Gx.text(ci, "VS", W / 2.0, 34, 16, Gx.C_RED, 1)
 	Gx.text(ci, "YOU", 68, 78, 8, Gx.C_CYAN, 1)
 	Gx.text(ci, String(rv["name"]), 412, 78, 8, Gx.C_GOLD, 1)
