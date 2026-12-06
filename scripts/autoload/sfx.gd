@@ -38,6 +38,7 @@ func _ready() -> void:
 		_pool.append(p)
 	music_player = AudioStreamPlayer.new()
 	music_player.bus = "Music"
+	music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(music_player)
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = 22050.0
