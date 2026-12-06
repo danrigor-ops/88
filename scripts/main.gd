@@ -291,7 +291,7 @@ func _goto(s: String) -> void:
 	match s:
 		"title":
 			_start_demo_if_needed()
-			Sfx.play_station(Sfx.station_id())
+			Sfx.play_station("title" if Sfx.has_track("title") else Sfx.station_id())
 			menu = [
 				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
 				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "ACHIEVEMENTS"}, {"id": "options", "label": "OPTIONS"},
@@ -329,6 +329,8 @@ func _goto(s: String) -> void:
 		"map", "ach":
 			menu = []
 		"ending":
+			if Sfx.has_track("ending"):
+				Sfx.play_station("ending")
 			ending_id = Meta.ending_for(journey["path"], int(journey["crashes"]))
 			if not (ending_id in Settings.endings):
 				Settings.endings.append(ending_id)
@@ -1164,7 +1166,10 @@ func _draw_ach(ci: CanvasItem) -> void:
 	Gx.text(ci, "L/R PAGE   ESC BACK", W / 2.0, H - 12, 8, Gx.C_DIM, 1)
 
 func _draw_ending(ci: CanvasItem) -> void:
-	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.8))
+	var bg: Texture2D = _art("ending_" + ending_id)
+	if bg != null:
+		ci.draw_texture_rect(bg, Rect2(0, 0, W, H), false, Color.WHITE)
+	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.62 if bg != null else 0.8))
 	var e: Dictionary = Meta.ENDINGS[ending_id]
 	Gx.text(ci, "JOURNEY COMPLETE", W / 2.0, 20, 16, Gx.C_GOLD, 1)
 	Gx.text(ci, String(e["title"]), W / 2.0, 52, 8, Gx.C_RED, 1)

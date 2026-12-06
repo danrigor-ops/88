@@ -84,8 +84,21 @@ func station_id() -> String:
 func station_name() -> String:
 	return String(Synth.STATIONS[station_id()]["name"])
 
+func has_track(id: String) -> bool:
+	return ResourceLoader.exists("res://assets/music/%s.mp3" % id)
+
+func _load_track(id: String) -> bool:
+	var st = load("res://assets/music/%s.mp3" % id) if has_track(id) else null
+	if st == null:
+		return false
+	st.loop = true
+	_music_cache[id] = st
+	return true
+
 func play_station(id: String) -> void:
 	_want = id
+	if not _music_cache.has(id) and not _load_track(id) and not Synth.STATIONS.has(id):
+		return
 	if _music_cache.has(id):
 		_start_music(id)
 	elif not _render_busy:
