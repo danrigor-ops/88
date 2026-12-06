@@ -46,6 +46,7 @@ func _ready() -> void:
 	engine_player = AudioStreamPlayer.new()
 	engine_player.stream = gen
 	engine_player.bus = "Engine"
+	engine_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(engine_player)
 	apply_volumes()
 	engine_player.play()
