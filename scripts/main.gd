@@ -647,9 +647,9 @@ func _click(p: Vector2) -> void:
 		elif Rect2(160, 154, 160, 14).has_point(p):
 			paint_i = clampi(int((p.x - 164.0) / 19.0), 0, Meta.PAINTS.size() - 1)
 			Sfx.play("move")
-		elif Rect2(0, 90, 70, 60).has_point(p):
+		elif Rect2(80, 80, 50, 70).has_point(p):
 			garage_i = posmod(garage_i - 1, Cars.LIST.size())
-		elif Rect2(100, 90, 70, 60).has_point(p):
+		elif Rect2(330, 80, 40, 70).has_point(p):
 			garage_i = posmod(garage_i + 1, Cars.LIST.size())
 		elif Rect2(W / 2.0 - 70, 220, 140, 20).has_point(p):
 			_garage_pick()
@@ -1095,10 +1095,23 @@ func _draw_garage(ci: CanvasItem) -> void:
 	var sc: float = 2.0
 	var w: float = tex.get_width() * sc
 	var h: float = tex.get_height() * sc
-	ci.draw_rect(Rect2(W / 2.0 - 70, 150 + 2, 140, 6), Color(0, 0, 0, 0.4))
-	ci.draw_texture_rect(tex, Rect2(W / 2.0 - w / 2.0, 154 - h, w, h), false, m)
-	Gx.text(ci, "<", 20, 112, 24, Gx.C_GOLD)
-	Gx.text(ci, ">", 120, 112, 24, Gx.C_GOLD)
+	var side: Texture2D = _art("side_" + String(c["id"]))
+	if side != null:
+		var sw: float = 176.0
+		var sh: float = sw * float(side.get_height()) / float(side.get_width())
+		ci.draw_rect(Rect2(W / 2.0 - 90, 150, 180, 5), Color(0, 0, 0, 0.45))
+		ci.draw_texture_rect(side, Rect2(W / 2.0 - sw / 2.0, 152 - sh, sw, sh), false, m)
+		# small in-game rear view (shows paint + crew)
+		var rw: float = tex.get_width() * 1.0
+		var rh: float = tex.get_height() * 1.0
+		Gx.panel(ci, Rect2(8, 52, 62, 44), Color(0, 0, 0, 0.45), Gx.C_DIM)
+		ci.draw_texture_rect(tex, Rect2(39.0 - rw / 2.0, 92.0 - rh, rw, rh), false, m)
+		Gx.text(ci, "IN-GAME", 39, 55, 8, Gx.C_DIM, 1)
+	else:
+		ci.draw_rect(Rect2(W / 2.0 - 70, 150 + 2, 140, 6), Color(0, 0, 0, 0.4))
+		ci.draw_texture_rect(tex, Rect2(W / 2.0 - w / 2.0, 154 - h, w, h), false, m)
+	Gx.text(ci, "<", 100, 100, 24, Gx.C_GOLD)
+	Gx.text(ci, ">", 344, 100, 24, Gx.C_GOLD)
 	# crew panel (top right)
 	Gx.panel(ci, Rect2(344, 24, 128, 92), Color(0, 0, 0, 0.5), Gx.C_DIM)
 	var ptex: Texture2D = ArtCrew.portrait(String(crew["id"]), int(title_t * 3.0) & 1)
