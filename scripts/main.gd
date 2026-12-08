@@ -294,7 +294,7 @@ func _goto(s: String) -> void:
 			Sfx.play_station("title" if Sfx.has_track("title") else Sfx.station_id())
 			menu = [
 				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
-				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "ACHIEVEMENTS"}, {"id": "options", "label": "OPTIONS"},
+				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "TROPHIES"}, {"id": "options", "label": "OPTIONS"},
 			]
 		"options":
 			menu = [{"id": "music", "label": "MUSIC"}, {"id": "sfx", "label": "SFX"}, {"id": "radio", "label": "RADIO"}, {"id": "diff", "label": "DIFFICULTY"}, {"id": "touch", "label": "TOUCH PAD"}, {"id": "back", "label": "BACK"}]
@@ -376,10 +376,12 @@ func _layout_menu() -> void:
 	var step: float = 17.0
 	match screen:
 		"title":
-			x0 = 290.0
-			y0 = 96.0
-			wd = 184.0
-			step = 16.0
+			menu_rects.append(Rect2(294, 99, 170, 24))
+			for i in 3:
+				menu_rects.append(Rect2(294, 138 + i * 15, 170, 13))
+			for i in 5:
+				menu_rects.append(Rect2(8 + i * 94.0, 238, 90, 18))
+			return
 		"tasel":
 			x0 = 100.0
 			y0 = 52.0
@@ -613,6 +615,10 @@ func _menu_keys(event: InputEvent) -> void:
 	elif event.is_action_pressed("brake"):
 		sel = posmod(sel + 1, menu.size())
 		Sfx.play("move", 0.6)
+	elif screen == "title" and (event.is_action_pressed("steer_left") or event.is_action_pressed("steer_right")):
+		if sel >= 4:
+			sel = 4 + posmod(sel - 4 + (-1 if event.is_action_pressed("steer_left") else 1), 5)
+			Sfx.play("move", 0.6)
 	elif event.is_action_pressed("steer_left"):
 		adjust(String(menu[sel]["id"]), -1)
 	elif event.is_action_pressed("steer_right"):
@@ -836,20 +842,15 @@ func _mode_tag() -> String:
 func _draw_menu(ci: CanvasItem, with_best: bool = false) -> void:
 	for i in menu.size():
 		var r: Rect2 = menu_rects[i]
-		var on: bool = i == sel
 		var label: String = String(menu[i]["label"])
 		if menu[i]["id"] == "radio":
 			label = "RADIO: " + Sfx.station_name()
-		var col: Color = Gx.C_GOLD if on else Gx.C_WHITE
-		if on:
-			ci.draw_rect(r, Color(0.9, 0.2, 0.2, 0.35))
-			ci.draw_rect(Rect2(r.position.x, r.position.y, 2, r.size.y), Gx.C_GOLD)
-		Gx.text(ci, label, r.position.x + 8, r.position.y + 4, 8, col)
+		var right: String = ""
 		if with_best and String(menu[i]["id"]).begins_with("ta:"):
-			var sid: String = String(menu[i]["id"]).substr(3)
-			var key := "%s|%s" % [sid, Settings.car_id]
+			var key := "%s|%s" % [String(menu[i]["id"]).substr(3), Settings.car_id]
 			if Settings.best.has(key):
-				Gx.text(ci, U.fmt_time(float(Settings.best[key])), r.end.x - 4, r.position.y + 4, 8, Gx.C_CYAN, 2)
+				right = U.fmt_time(float(Settings.best[key]))
+		Gx.button(ci, r, label, i == sel, 8, right)
 
 var _art_cache: Dictionary = {}
 
@@ -863,21 +864,42 @@ func _draw_title(ci: CanvasItem) -> void:
 	var key: Texture2D = _art("title")
 	if key != null:
 		ci.draw_texture_rect(key, Rect2(0, 0, W, H), false, Color.WHITE)
-	ci.draw_rect(Rect2(0, 0, W, 90), Color(0, 0, 0, 0.35))
-	var bob: float = sin(title_t * 2.0) * 2.0
-	Gx.text(ci, "HIGHWAY", 26, 14 + bob, 24, Gx.C_GOLD)
-	Gx.text(ci, "LEGENDS '88", 26, 42 + bob, 24, Gx.C_RED)
-	Gx.text(ci, "A MALAYSIAN ROAD TRIP", 28, 76, 8, Gx.C_WHITE)
-	ci.draw_rect(Rect2(284, 92, 192, menu.size() * 16 + 8), Color(0, 0, 0, 0.5))
-	_draw_menu(ci)
-	if int(title_t * 2.0) % 2 == 0:
-		Gx.text(ci, "UP/DOWN + ENTER  |  M: RADIO", W / 2.0, H - 12, 8, Gx.C_WHITE, 1)
+	# logo
+	ci.draw_rect(Rect2(0, 0, W, 92), Color(0, 0, 0, 0.38))
+	ci.draw_rect(Rect2(0, 92, W, 1), Color(1, 0.82, 0.23, 0.6))
+	var bob: float = sin(title_t * 2.0) * 1.5
+	Gx.text(ci, "HIGHWAY", 22, 12 + bob, 24, Gx.C_GOLD)
+	Gx.text(ci, "LEGENDS '88", 22, 40 + bob, 24, Gx.C_RED)
+	Gx.text(ci, "A MALAYSIAN ROAD TRIP", 24, 74, 8, Gx.C_WHITE)
+	# main menu panel
+	Gx.panel(ci, Rect2(286, 94, 186, 136), Color(0.03, 0.04, 0.12, 0.78))
+	Gx.text(ci, "RM %d" % Settings.money, 472, 80, 8, Gx.C_GOLD, 2)
+	Gx.text(ci, "MODES", 296, 125, 8, Gx.C_CYAN)
+	ci.draw_rect(Rect2(336, 129, 136, 1), Color(1, 1, 1, 0.2))
+	var labels := ["START JOURNEY", "DAILY CHALLENGE", "ENDLESS RUN", "TIME ATTACK", "GARAGE", "UPGRADES", "ROUTE MAP", "TROPHIES", "OPTIONS"]
+	for i in menu_rects.size():
+		var big: bool = i == 0
+		var r: Rect2 = menu_rects[i]
+		if i >= 4:
+			var on: bool = i == sel
+			Gx.button(ci, r, "", on)
+			Gx.text(ci, String(labels[i]), r.get_center().x, r.position.y + 5, 8, Gx.C_GOLD if on else Gx.C_WHITE, 1)
+		else:
+			Gx.button(ci, r, String(labels[i]), i == sel, 12 if big else 8)
+	# crew card
+	var crew_id: String = Settings.crew_id
+	var cdef: Dictionary = ArtCrew.get_crew(crew_id)
+	Gx.panel(ci, Rect2(8, 188, 150, 44), Color(0.03, 0.04, 0.12, 0.78))
+	Gx.framed(ci, _art("crew_" + crew_id), Rect2(14, 194, 64, 36))
+	Gx.text(ci, "YOUR CREW", 84, 194, 8, Gx.C_CYAN)
+	Gx.text(ci, String(cdef["name"]).substr(0, 11), 84, 206, 8, Gx.C_WHITE)
+	Gx.text(ci, String(Cars.get_car(Settings.car_id)["name"]).substr(0, 11), 84, 218, 8, Gx.C_DIM)
 	var best_total: int = 0
 	for k in Settings.high_scores:
 		best_total += int(Settings.high_scores[k])
-	Gx.text(ci, "RM %d" % Settings.money, W - 8, H - 24, 8, Gx.C_GOLD, 2)
 	if best_total > 0:
-		Gx.text(ci, "TOTAL BEST %d" % best_total, 8, H - 12, 8, Gx.C_CYAN)
+		Gx.text(ci, "BEST %d" % best_total, 8, 176, 8, Gx.C_GOLD)
+	Gx.text(ci, "ARROWS + ENTER   M: RADIO", W / 2.0, H - 12, 8, Gx.C_DIM, 1)
 
 func _draw_options(ci: CanvasItem) -> void:
 	for i in menu.size():
@@ -985,16 +1007,20 @@ func _draw_story(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.88))
 	var beat: Dictionary = Story.beat(String(race.stage["id"]))
 	var crew: String = race.crew_id
-	ci.draw_texture_rect(ArtCrew.portrait(crew, int(title_t * 3.0) & 1), Rect2(20, 14, 96, 60), false, Color.WHITE)
+	var ctex: Texture2D = _art("crew_" + crew)
+	if ctex != null:
+		Gx.framed(ci, ctex, Rect2(20, 10, 112, 63))
+	else:
+		ci.draw_texture_rect(ArtCrew.portrait(crew, int(title_t * 3.0) & 1), Rect2(20, 14, 96, 60), false, Color.WHITE)
 	var rv: Dictionary = race.rival.def if race.rival != null else Story.rival_for(String(race.stage["id"]))
 	var rtex: Texture2D = _art("rival_" + String(rv["id"]))
 	if rtex != null:
-		ci.draw_texture_rect(rtex, Rect2(400, 6, 64, 64), false, Color.WHITE)
+		Gx.framed(ci, rtex, Rect2(392, 9, 64, 64))
 	else:
 		ci.draw_texture_rect(ArtCrew.portrait(String(rv["crew"]), int(title_t * 3.0) & 1), Rect2(364, 14, 96, 60), false, Color.WHITE)
 	Gx.text(ci, "VS", W / 2.0, 34, 16, Gx.C_RED, 1)
-	Gx.text(ci, "YOU", 68, 78, 8, Gx.C_CYAN, 1)
-	Gx.text(ci, String(rv["name"]), 412, 78, 8, Gx.C_GOLD, 1)
+	Gx.text(ci, "YOU", 76, 80, 8, Gx.C_CYAN, 1)
+	Gx.text(ci, String(rv["name"]), 424, 80, 8, Gx.C_GOLD, 1)
 	Gx.text(ci, String(beat["title"]), W / 2.0, 92, 16, Gx.C_GOLD, 1)
 	var budget: int = int(story_t * 32.0)
 	var y: float = 118.0
@@ -1014,7 +1040,7 @@ func _draw_story(ci: CanvasItem) -> void:
 
 func _draw_shop(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.12))
-	Gx.text(ci, "UPGRADES", W / 2.0, 8, 16, Gx.C_GOLD, 1)
+	Gx.header(ci, "UPGRADES")
 	var cid: String = Settings.car_id
 	var cdef: Dictionary = Cars.get_car(cid)
 	Gx.text(ci, "RM %d" % Settings.money, W - 10, 12, 8, Gx.C_GOLD, 2)
@@ -1058,7 +1084,7 @@ func _draw_garage(ci: CanvasItem) -> void:
 	var unlocked: bool = c["id"] in Settings.unlocked_cars
 	var crew: Dictionary = ArtCrew.CREWS[crew_i]
 	var crew_ok: bool = crew["id"] in Settings.unlocked_crews
-	Gx.text(ci, "GARAGE", W / 2.0, 6, 16, Gx.C_GOLD, 1)
+	Gx.header(ci, "GARAGE")
 	Gx.text(ci, String(c["name"]), W / 2.0, 28, 8, Gx.C_WHITE if unlocked else Gx.C_DIM, 1)
 	Gx.text(ci, "%d / %d" % [garage_i + 1, Cars.LIST.size()], W / 2.0, 38, 8, Gx.C_DIM, 1)
 	var pnt: Dictionary = Meta.PAINTS[paint_i]
@@ -1076,7 +1102,11 @@ func _draw_garage(ci: CanvasItem) -> void:
 	# crew panel (top right)
 	Gx.panel(ci, Rect2(344, 24, 128, 92), Color(0, 0, 0, 0.5), Gx.C_DIM)
 	var ptex: Texture2D = ArtCrew.portrait(String(crew["id"]), int(title_t * 3.0) & 1)
-	ci.draw_texture_rect(ptex, Rect2(352, 36, 112, 70), false, Color.WHITE if crew_ok else Color(0.06, 0.06, 0.1))
+	var gtex: Texture2D = _art("crew_" + String(crew["id"]))
+	if gtex != null:
+		ci.draw_texture_rect(gtex, Rect2(352, 38, 112, 63), false, Color.WHITE if crew_ok else Color(0.05, 0.05, 0.09))
+	else:
+		ci.draw_texture_rect(ptex, Rect2(352, 36, 112, 70), false, Color.WHITE if crew_ok else Color(0.06, 0.06, 0.1))
 	Gx.text(ci, "CREW", 408, 27, 8, Gx.C_CYAN, 1)
 	Gx.text(ci, "^", 350, 28, 8, Gx.C_GOLD)
 	Gx.text(ci, "v", 458, 28, 8, Gx.C_GOLD)
@@ -1117,7 +1147,7 @@ func _draw_map(ci: CanvasItem) -> void:
 	ci.draw_colored_polygon(pen, land)
 	var bor := PackedVector2Array([Vector2(330, 90), Vector2(380, 70), Vector2(440, 70), Vector2(462, 110), Vector2(440, 160), Vector2(400, 200), Vector2(350, 190), Vector2(330, 140)])
 	ci.draw_colored_polygon(bor, land)
-	Gx.text(ci, "ROUTE MAP", W / 2.0, 6, 16, Gx.C_GOLD, 1)
+	Gx.header(ci, "ROUTE MAP")
 	for st: Dictionary in Stages.LIST:
 		var seen: bool = st["id"] in Settings.seen_stages
 		for nid: String in st["next"]:
@@ -1149,7 +1179,7 @@ func _routes_seen() -> int:
 
 func _draw_ach(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.12))
-	Gx.text(ci, "ACHIEVEMENTS", W / 2.0, 6, 16, Gx.C_GOLD, 1)
+	Gx.header(ci, "ACHIEVEMENTS")
 	Gx.text(ci, "%d / %d" % [Settings.achievements.size(), Meta.ACH.size()], W / 2.0, 26, 8, Gx.C_CYAN, 1)
 	var per: int = 8
 	var pages: int = ceili(Meta.ACH.size() / float(per))
