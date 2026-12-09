@@ -130,12 +130,12 @@ func _start_demo() -> void:
 	r.crew_id = Settings.crew_id if Settings.crew_id in Settings.unlocked_crews else "locals"
 	_set_race(r)
 
-func start_arcade(fresh_journey: bool) -> void:
+func start_arcade(fresh_journey: bool, from_stage: String = "s1") -> void:
 	mode = "arcade"
 	mods = {}
 	if fresh_journey:
 		journey = {"path": [], "score": 0, "crashes": 0, "overtakes": 0}
-		stage_id = "s1"
+		stage_id = from_stage
 	_begin_stage()
 
 func today_num() -> int:
@@ -174,6 +174,12 @@ func _endless_pick(prev: String) -> String:
 	var ids: Array = Stages.LIST.map(func(s: Dictionary) -> String: return String(s["id"]))
 	ids.erase(prev)
 	return String(ids[randi() % ids.size()])
+
+func _has_progress() -> bool:
+	for sid in Settings.seen_stages:
+		if sid != "s1":
+			return true
+	return false
 
 func _intro_advance() -> void:
 	if intro_t < 0.0:
@@ -328,6 +334,15 @@ func _goto(s: String) -> void:
 			menu = [{"id": "resume", "label": "RESUME"}, {"id": "retry", "label": "RESTART STAGE"}, {"id": "radio", "label": "RADIO"}, {"id": "options", "label": "OPTIONS"}, {"id": "quit", "label": "QUIT TO TITLE"}]
 		"result":
 			menu = _result_menu()
+		"stagesel":
+			menu = []
+			var best_i: int = 0
+			for st: Dictionary in Stages.LIST:
+				if st["id"] in Settings.seen_stages or st["id"] == "s1":
+					menu.append({"id": "go:" + String(st["id"]), "label": String(st["name"]) if st["id"] != "s1" else "FROM THE START: " + String(st["short"])})
+					best_i = menu.size() - 1
+			menu.append({"id": "back", "label": "BACK"})
+			sel = best_i
 		"tasel":
 			ta_list = []
 			for st: Dictionary in Stages.LIST:
@@ -408,7 +423,7 @@ func _layout_menu() -> void:
 			for i in 6:
 				menu_rects.append(Rect2(8 + i * 78.0, 238, 74, 18))
 			return
-		"tasel":
+		"tasel", "stagesel":
 			x0 = 100.0
 			y0 = 52.0
 			wd = 280.0
@@ -430,6 +445,9 @@ func _layout_menu() -> void:
 
 func activate(id: String) -> void:
 	Sfx.play("select")
+	if id.begins_with("go:"):
+		start_arcade(true, id.substr(3))
+		return
 	if id.begins_with("ta:"):
 		mode = "time_attack"
 		stage_id = id.substr(3)
@@ -443,6 +461,8 @@ func activate(id: String) -> void:
 			if not Settings.seen_help:
 				help_then_start = true
 				_goto("help")
+			elif _has_progress():
+				_goto("stagesel")
 			else:
 				start_arcade(true)
 		"ta":
@@ -672,7 +692,7 @@ func _menu_keys(event: InputEvent) -> void:
 	elif event.is_action_pressed("back"):
 		if screen == "options":
 			activate("back")
-		elif screen in ["tasel"]:
+		elif screen in ["tasel", "stagesel"]:
 			_goto("title")
 		elif screen == "result":
 			pass
@@ -859,6 +879,11 @@ func _draw_ui(ci: CanvasItem) -> void:
 			ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.92))
 			Gx.text(ci, "OPTIONS", W / 2.0, 40, 16, Gx.C_GOLD, 1)
 			_draw_options(ci)
+		"stagesel":
+			ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.92))
+			Gx.header(ci, "START JOURNEY")
+			Gx.text(ci, "PICK WHERE TO START. THE JOURNEY CONTINUES.", W / 2.0, 34, 8, Gx.C_DIM, 1)
+			_draw_menu(ci)
 		"tasel":
 			ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.92))
 			Gx.text(ci, "TIME ATTACK", W / 2.0, 22, 16, Gx.C_GOLD, 1)
