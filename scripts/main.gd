@@ -200,6 +200,9 @@ func _close_help() -> void:
 		_goto("title")
 
 func _begin_stage(story: bool = true) -> void:
+	if mode == "arcade" and not ("--bot" in args):
+		Settings.last_stage = stage_id
+		Settings.save()
 	var cid: String = Settings.car_id
 	if not (cid in Settings.unlocked_cars):
 		cid = "kampung"
@@ -325,7 +328,7 @@ func _goto(s: String) -> void:
 			_start_demo_if_needed()
 			Sfx.play_station("title" if Sfx.has_track("title") else Sfx.station_id())
 			menu = [
-				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
+				{"id": "start", "label": "START JOURNEY"}, {"id": "continue", "label": "CONTINUE"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
 				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "TROPHIES"}, {"id": "help", "label": "HOW TO PLAY"}, {"id": "options", "label": "OPTIONS"},
 			]
 		"options":
@@ -417,9 +420,10 @@ func _layout_menu() -> void:
 	var step: float = 17.0
 	match screen:
 		"title":
-			menu_rects.append(Rect2(294, 99, 170, 24))
+			menu_rects.append(Rect2(294, 99, 170, 22))
+			menu_rects.append(Rect2(294, 123, 170, 13))
 			for i in 3:
-				menu_rects.append(Rect2(294, 138 + i * 15, 170, 13))
+				menu_rects.append(Rect2(294, 152 + i * 15, 170, 13))
 			for i in 6:
 				menu_rects.append(Rect2(8 + i * 78.0, 238, 74, 18))
 			return
@@ -454,6 +458,11 @@ func activate(id: String) -> void:
 		_begin_stage()
 		return
 	match id:
+		"continue":
+			if _has_progress() or Settings.last_stage != "s1":
+				start_arcade(true, Settings.last_stage)
+			else:
+				Sfx.play("back")
 		"help":
 			help_then_start = false
 			_goto("help")
@@ -680,8 +689,8 @@ func _menu_keys(event: InputEvent) -> void:
 		sel = posmod(sel + 1, menu.size())
 		Sfx.play("move", 0.6)
 	elif screen == "title" and (event.is_action_pressed("steer_left") or event.is_action_pressed("steer_right")):
-		if sel >= 4:
-			sel = 4 + posmod(sel - 4 + (-1 if event.is_action_pressed("steer_left") else 1), 6)
+		if sel >= 5:
+			sel = 5 + posmod(sel - 5 + (-1 if event.is_action_pressed("steer_left") else 1), 6)
 			Sfx.play("move", 0.6)
 	elif event.is_action_pressed("steer_left"):
 		adjust(String(menu[sel]["id"]), -1)
@@ -1011,13 +1020,20 @@ func _draw_title(ci: CanvasItem) -> void:
 	# main menu panel
 	Gx.panel(ci, Rect2(286, 94, 186, 136), Color(0.03, 0.04, 0.12, 0.78))
 	Gx.text(ci, "RM %d" % Settings.money, 472, 80, 8, Gx.C_GOLD, 2)
-	Gx.text(ci, "MODES", 296, 125, 8, Gx.C_CYAN)
-	ci.draw_rect(Rect2(336, 129, 136, 1), Color(1, 1, 1, 0.2))
-	var labels := ["START JOURNEY", "DAILY CHALLENGE", "ENDLESS RUN", "TIME ATTACK", "GARAGE", "UPGRADES", "MAP", "TROPHIES", "HOW TO", "OPTIONS"]
+	Gx.text(ci, "MODES", 296, 140, 8, Gx.C_CYAN)
+	ci.draw_rect(Rect2(336, 144, 136, 1), Color(1, 1, 1, 0.2))
+	var labels := ["START JOURNEY", "CONTINUE", "DAILY CHALLENGE", "ENDLESS RUN", "TIME ATTACK", "GARAGE", "UPGRADES", "MAP", "TROPHIES", "HOW TO", "OPTIONS"]
 	for i in menu_rects.size():
 		var big: bool = i == 0
 		var r: Rect2 = menu_rects[i]
-		if i >= 4:
+		if i == 1:
+			var can: bool = _has_progress() or Settings.last_stage != "s1"
+			var nm: String = String(Stages.get_stage(Settings.last_stage)["short"])
+			Gx.button(ci, r, ("CONTINUE: " + nm) if can else "CONTINUE", i == sel and can, 8)
+			if not can:
+				ci.draw_rect(r, Color(0, 0, 0, 0.5))
+			continue
+		if i >= 5:
 			var on: bool = i == sel
 			Gx.button(ci, r, "", on)
 			Gx.text(ci, String(labels[i]), r.get_center().x, r.position.y + 5, 8, Gx.C_GOLD if on else Gx.C_WHITE, 1)

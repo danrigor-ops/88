@@ -44,7 +44,7 @@ func load_save() -> void:
 
 func save() -> void:
 	var d := {}
-	for k in ["music_vol", "sfx_vol", "difficulty", "car_id", "money", "upgrades", "rivals_beaten", "paint", "unlocked_paints", "daily", "daily_streak", "daily_last", "endless_best", "ghosts", "crew_id", "unlocked_crews", "station", "unlocked_cars", "seen_stages", "best", "high_scores", "achievements", "stats", "endings", "touch_ui", "seen_help"]:
+	for k in ["music_vol", "sfx_vol", "difficulty", "car_id", "money", "upgrades", "rivals_beaten", "paint", "unlocked_paints", "daily", "daily_streak", "daily_last", "endless_best", "ghosts", "crew_id", "unlocked_crews", "station", "unlocked_cars", "seen_stages", "best", "high_scores", "achievements", "stats", "endings", "touch_ui", "seen_help", "last_stage"]:
 		d[k] = get(k)
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f != null:
@@ -66,6 +66,7 @@ func award(id: String) -> bool:
 
 var touch_ui: bool = false
 var seen_help: bool = false
+var last_stage: String = "s1"
 
 func unlock_crew(id: String) -> bool:
 	if id in unlocked_crews:
