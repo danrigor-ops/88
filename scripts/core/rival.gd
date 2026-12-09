@@ -3,10 +3,10 @@ extends RefCounted
 ## AI opponent that races the player down the same road, overtaking traffic via the oncoming lane.
 
 const DEFS := {
-	"rocket": {"id": "rocket", "name": "DATUK ROCKET", "short": "ROCKET", "car": "harimau", "color": "#25262e", "crew": "dracula", "skill": 0.98},
-	"rani": {"id": "rani", "name": "RIMBA RANI", "short": "RANI", "car": "rimba", "color": "#2f9a4a", "crew": "wolf", "skill": 1.0},
-	"tiger": {"id": "tiger", "name": "TIGER TOK", "short": "TIGER", "car": "legenda", "color": "#ff6a1a", "crew": "frank", "skill": 1.02},
-	"raja": {"id": "raja", "name": "RAJA GUNUNG", "short": "RAJA", "car": "legenda", "color": "#e0b52a", "crew": "alien", "skill": 1.05},
+	"rocket": {"id": "rocket", "name": "DATUK ROCKET", "short": "ROCKET", "car": "harimau", "color": "#e8c75a", "crew": "rival_rocket", "skill": 0.98},
+	"rani": {"id": "rani", "name": "RIMBA RANI", "short": "RANI", "car": "rimba", "color": "#2f7a3a", "crew": "rival_rani", "skill": 1.0},
+	"tiger": {"id": "tiger", "name": "TIGER TOK", "short": "TIGER", "car": "cili", "color": "#ff7a1a", "crew": "rival_tiger", "skill": 1.02},
+	"raja": {"id": "raja", "name": "RAJA GUNUNG", "short": "RAJA", "car": "legenda", "color": "#1c1c22", "crew": "rival_raja", "skill": 1.05},
 }
 const STAGE_RIVAL := {"s1": "rocket", "s2a": "rocket", "s2b": "rocket", "s3a": "rani", "s3b": "rani", "s4a": "tiger", "s4b": "tiger", "s5": "raja"}
 const PACE := {"easy": 0.70, "normal": 0.78, "hard": 0.86}

@@ -16,7 +16,18 @@ const CREWS := [
 	{"id": "alien", "name": "ALIEN ABDUCTORS", "driver": "alien", "pass": "alien2", "unlock": "Complete the full journey"},
 ]
 
+## Rival racers' crews (not unlockable; used only for rival cars).
+const RIVAL_CREWS := [
+	{"id": "rival_rocket", "name": "DATUK ROCKET", "driver": "r_rocket", "pass": "r_aide"},
+	{"id": "rival_rani", "name": "RIMBA RANI", "driver": "r_rani", "pass": "r_navigator"},
+	{"id": "rival_tiger", "name": "TIGER TOK", "driver": "r_tiger", "pass": "cat"},
+	{"id": "rival_raja", "name": "RAJA GUNUNG", "driver": "r_raja", "pass": "r_guard"},
+]
+
 static func get_crew(id: String) -> Dictionary:
+	for c: Dictionary in RIVAL_CREWS:
+		if c["id"] == id:
+			return c
 	for c: Dictionary in CREWS:
 		if c["id"] == id:
 			return c
@@ -121,6 +132,47 @@ static func occupant(R: Callable, kind: String, cx: int, base: int, flap: int) -
 			R.call(cx - 3, y0 - 4, 6, 4, h("#2a1b3d"))
 			R.call(cx - 1, y0 - 7, 3, 3, h("#2a1b3d"))
 			R.call(cx - 3, y0 - 1, 6, 1, h("#ffd23a"))
+		"r_rocket":
+			R.call(cx - 5, base - 3, 10, 4, h("#f4f2ea"))
+			R.call(cx - 5, base - 3, 10, 1, h("#e0b52a"))
+			R.call(cx - 4, y0 + 1, 8, 8, skin)
+			R.call(cx - 4, y0, 8, 4, h("#15151a"))              # slicked hair
+			R.call(cx - 4, y0 + 4, 8, 2, h("#e0b52a"))          # gold shades
+		"r_aide":
+			R.call(cx - 5, base - 3, 10, 4, h("#f4f2ea"))
+			R.call(cx - 4, y0 + 1, 8, 8, skin)
+			R.call(cx - 4, y0, 8, 3, h("#2a2118"))
+			R.call(cx - 4, y0 + 4, 8, 2, h("#111116"))
+		"r_rani":
+			R.call(cx - 5, base - 3, 10, 4, h("#2f6a3a"))
+			R.call(cx - 5, base - 3, 10, 1, h("#4a8a4a"))
+			R.call(cx - 4, y0 + 1, 8, 8, skin)
+			R.call(cx - 5, y0, 10, 4, h("#1a1410"))              # short windswept hair
+			R.call(cx + 3, y0 + 1 + flap, 3, 3, h("#1a1410"))
+			R.call(cx - 4, y0 - 1, 8, 1, h("#9ad0e0"))          # goggles on forehead
+		"r_navigator":
+			R.call(cx - 5, base - 3, 10, 4, h("#6a7a3a"))
+			R.call(cx - 4, y0 + 1, 8, 8, skin)
+			R.call(cx - 4, y0, 8, 3, h("#3a2a1a"))
+			R.call(cx - 5, y0 - 1, 10, 2, h("#6a7a3a"))
+		"r_tiger":
+			R.call(cx - 5, base - 3, 10, 4, h("#ff7a1a"))       # tiger scarf
+			R.call(cx - 5, base - 2, 10, 1, h("#1a1410"))
+			R.call(cx - 4, y0 + 2, 8, 7, skin)
+			R.call(cx - 5, y0, 10, 3, h("#ff7a1a"))             # tiger cap
+			R.call(cx - 4, y0, 2, 3, h("#1a1410"))
+			R.call(cx - 3, y0 + 7, 6, 2, h("#f4f2ea"))          # white moustache
+		"r_raja":
+			R.call(cx - 5, base - 3, 10, 4, h("#4a5a74"))
+			R.call(cx - 5, y0, 10, 9, h("#17171c"))             # black helmet
+			R.call(cx - 3, y0 - 3, 6, 3, h("#c8ccd4"))          # silver crown crest
+			R.call(cx - 3, y0 - 4, 1, 2, h("#c8ccd4"))
+			R.call(cx + 2, y0 - 4, 1, 2, h("#c8ccd4"))
+			R.call(cx - 4, y0 + 4, 8, 2, h("#2a3a6a"))          # visor
+		"r_guard":
+			R.call(cx - 5, base - 3, 10, 4, h("#4a5a74"))
+			R.call(cx - 5, y0 + 1, 10, 8, h("#2a2a34"))
+			R.call(cx - 4, y0 + 4, 8, 2, h("#7a8aa8"))
 		"pumpkin":
 			R.call(cx - 5, base - 3, 10, 4, h("#4a8a3a"))
 			R.call(cx - 5, y0 + 1, 10, 8, h("#f08a1c"))

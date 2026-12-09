@@ -7,7 +7,11 @@ config/name="Highway Legends '88"
 config/description="Retro arcade driving game set in 1988 Malaysia."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/icon="res://assets/icon.svg"
+config/icon="res://assets/icon.png"
+boot_splash/bg_color=Color(0.02, 0.03, 0.1, 1)
+boot_splash/image="res://assets/art/title.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=false
 
 [autoload]
 

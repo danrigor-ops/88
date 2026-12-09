@@ -25,6 +25,8 @@ var endless: Dictionary = {"stages": 0, "score": 0, "carry": 0.0}
 var had_ghost: bool = false
 var paint_i: int = 0
 var story_t: float = 0.0
+var intro_t: float = -1.0
+var help_then_start: bool = false
 var rival_line: String = ""
 var shop_msg: String = ""
 var ta_list: Array = []
@@ -55,7 +57,11 @@ func _ready() -> void:
 		Settings.touch_ui = true
 	Sfx.apply_volumes()
 	_start_demo()
-	_goto("title")
+	if args.is_empty():
+		intro_t = -1.0
+		_goto("intro")
+	else:
+		_goto("title")
 	if "--race" in args:
 		start_arcade(true)
 		for a in args:
@@ -68,6 +74,8 @@ func _ready() -> void:
 			if sc == "ending":
 				journey = {"path": ["s1", "s2a", "s3a", "s4a", "s5"], "score": 123456, "crashes": 3, "overtakes": 80}
 			_goto(sc)
+		if a.begins_with("--intro-t="):
+			intro_t = float(a.substr(10))
 		if a.begins_with("--money="):
 			Settings.money = int(a.substr(8))
 		if a.begins_with("--unlock-all"):
@@ -166,6 +174,24 @@ func _endless_pick(prev: String) -> String:
 	var ids: Array = Stages.LIST.map(func(s: Dictionary) -> String: return String(s["id"]))
 	ids.erase(prev)
 	return String(ids[randi() % ids.size()])
+
+func _intro_advance() -> void:
+	if intro_t < 0.0:
+		intro_t = 0.0
+		Sfx.play("select")
+		Sfx.play_station("title" if Sfx.has_track("title") else Sfx.station_id())
+	else:
+		_goto("title")
+
+func _close_help() -> void:
+	Sfx.play("back")
+	Settings.seen_help = true
+	Settings.save()
+	if help_then_start:
+		help_then_start = false
+		start_arcade(true)
+	else:
+		_goto("title")
 
 func _begin_stage(story: bool = true) -> void:
 	var cid: String = Settings.car_id
@@ -294,7 +320,7 @@ func _goto(s: String) -> void:
 			Sfx.play_station("title" if Sfx.has_track("title") else Sfx.station_id())
 			menu = [
 				{"id": "start", "label": "START JOURNEY"}, {"id": "daily", "label": "DAILY CHALLENGE"}, {"id": "endless", "label": "ENDLESS RUN"}, {"id": "ta", "label": "TIME ATTACK"}, {"id": "garage", "label": "GARAGE"}, {"id": "shop", "label": "UPGRADES"},
-				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "TROPHIES"}, {"id": "options", "label": "OPTIONS"},
+				{"id": "map", "label": "ROUTE MAP"}, {"id": "ach", "label": "TROPHIES"}, {"id": "help", "label": "HOW TO PLAY"}, {"id": "options", "label": "OPTIONS"},
 			]
 		"options":
 			menu = [{"id": "music", "label": "MUSIC"}, {"id": "sfx", "label": "SFX"}, {"id": "radio", "label": "RADIO"}, {"id": "diff", "label": "DIFFICULTY"}, {"id": "touch", "label": "TOUCH PAD"}, {"id": "back", "label": "BACK"}]
@@ -379,8 +405,8 @@ func _layout_menu() -> void:
 			menu_rects.append(Rect2(294, 99, 170, 24))
 			for i in 3:
 				menu_rects.append(Rect2(294, 138 + i * 15, 170, 13))
-			for i in 5:
-				menu_rects.append(Rect2(8 + i * 94.0, 238, 90, 18))
+			for i in 6:
+				menu_rects.append(Rect2(8 + i * 78.0, 238, 74, 18))
 			return
 		"tasel":
 			x0 = 100.0
@@ -410,8 +436,15 @@ func activate(id: String) -> void:
 		_begin_stage()
 		return
 	match id:
+		"help":
+			help_then_start = false
+			_goto("help")
 		"start":
-			start_arcade(true)
+			if not Settings.seen_help:
+				help_then_start = true
+				_goto("help")
+			else:
+				start_arcade(true)
 		"ta":
 			_goto("tasel")
 		"shop":
@@ -526,6 +559,9 @@ func adjust(id: String, dir: int) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
+		if t.pressed and screen == "intro":
+			_intro_advance()
+			return
 		if t.pressed:
 			touches[t.index] = t.position
 			if screen == "race" and not paused:
@@ -545,6 +581,14 @@ func _input(event: InputEvent) -> void:
 			if (menu_rects[i] as Rect2).has_point(p) and sel != i:
 				sel = i
 	if not event.is_pressed() or event.is_echo():
+		return
+	if screen == "intro":
+		if event is InputEventKey or event is InputEventJoypadButton:
+			_intro_advance()
+		return
+	if screen == "help":
+		if event.is_action_pressed("accept") or event.is_action_pressed("back"):
+			_close_help()
 		return
 	if event.is_action_pressed("radio") and screen in ["race", "title", "pause"]:
 		Sfx.next_station()
@@ -617,7 +661,7 @@ func _menu_keys(event: InputEvent) -> void:
 		Sfx.play("move", 0.6)
 	elif screen == "title" and (event.is_action_pressed("steer_left") or event.is_action_pressed("steer_right")):
 		if sel >= 4:
-			sel = 4 + posmod(sel - 4 + (-1 if event.is_action_pressed("steer_left") else 1), 5)
+			sel = 4 + posmod(sel - 4 + (-1 if event.is_action_pressed("steer_left") else 1), 6)
 			Sfx.play("move", 0.6)
 	elif event.is_action_pressed("steer_left"):
 		adjust(String(menu[sel]["id"]), -1)
@@ -636,6 +680,12 @@ func _menu_keys(event: InputEvent) -> void:
 			_goto("title")
 
 func _click(p: Vector2) -> void:
+	if screen == "intro":
+		_intro_advance()
+		return
+	if screen == "help":
+		_close_help()
+		return
 	if screen == "race":
 		_touch_buttons(p)
 		return
@@ -751,6 +801,10 @@ func _physics_process(dt: float) -> void:
 	if station_t > 0.0:
 		station_t -= dt
 	title_t += dt
+	if screen == "intro" and intro_t >= 0.0:
+		intro_t += dt
+		if intro_t > 7.0:
+			_goto("title")
 	match screen:
 		"race":
 			if not paused:
@@ -826,6 +880,10 @@ func _draw_ui(ci: CanvasItem) -> void:
 			_draw_ending(ci)
 		"credits":
 			_draw_credits(ci)
+		"intro":
+			_draw_intro(ci)
+		"help":
+			_draw_help(ci)
 	if transition > 0.0:
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, transition))
 
@@ -860,6 +918,60 @@ func _art(name: String) -> Texture2D:
 		_art_cache[name] = load(path) if ResourceLoader.exists(path) else null
 	return _art_cache[name]
 
+func _draw_intro(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, 0, W, H), Color.BLACK)
+	var key: Texture2D = _art("title")
+	if intro_t < 0.0:
+		if key != null:
+			ci.draw_texture_rect(key, Rect2(0, 0, W, H), false, Color(0.4, 0.4, 0.5))
+		Gx.text(ci, "HIGHWAY", W / 2.0, 70, 24, Gx.C_GOLD, 1)
+		Gx.text(ci, "LEGENDS '88", W / 2.0, 100, 24, Gx.C_RED, 1)
+		if int(Time.get_ticks_msec() / 500) % 2 == 0:
+			Gx.text(ci, "TAP OR PRESS ANY KEY", W / 2.0, 190, 8, Gx.C_WHITE, 1)
+		Gx.text(ci, "SOUND ON", W / 2.0, 206, 8, Gx.C_DIM, 1)
+		return
+	var z: float = 1.0 + intro_t * 0.018
+	var fade: float = clampf(intro_t / 0.8, 0.0, 1.0) * clampf((7.0 - intro_t) / 0.8, 0.0, 1.0)
+	if key != null:
+		var rw: float = W * z
+		var rh: float = H * z
+		ci.draw_texture_rect(key, Rect2((W - rw) / 2.0, (H - rh) / 2.0 - intro_t * 1.5, rw, rh), false, Color(fade, fade, fade))
+	ci.draw_rect(Rect2(0, 0, W, 34), Color.BLACK)
+	ci.draw_rect(Rect2(0, H - 34, W, 34), Color.BLACK)
+	var lines := [[0.6, "1988."], [1.9, "KUALA LUMPUR TO SABAH."], [3.4, "ONE ROAD. FIVE STAGES."], [5.0, "HIGHWAY LEGENDS '88"]]
+	var cur: String = ""
+	var cur_t: float = 0.0
+	for ln: Array in lines:
+		if intro_t >= float(ln[0]):
+			cur = String(ln[1])
+			cur_t = intro_t - float(ln[0])
+	if cur != "":
+		var a: float = clampf(cur_t / 0.4, 0.0, 1.0) * clampf((1.4 - cur_t) / 0.4 + (1.0 if cur == "HIGHWAY LEGENDS '88" else 0.0), 0.0, 1.0)
+		Gx.text(ci, cur, W / 2.0 + 1, H - 27, 16 if cur.length() < 16 else 8, Color(0, 0, 0, a), 1)
+		Gx.text(ci, cur, W / 2.0, H - 28, 16 if cur.length() < 16 else 8, Color(1.0, 0.82, 0.23, a), 1)
+	Gx.text(ci, "ANY KEY TO SKIP", W - 6, 6, 8, Color(1, 1, 1, 0.35), 2)
+
+func _draw_help(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.1, 0.95))
+	Gx.header(ci, "HOW TO PLAY")
+	Gx.panel(ci, Rect2(8, 34, 226, 196), Color(0.05, 0.06, 0.16, 0.9))
+	Gx.text(ci, "CONTROLS", 16, 40, 8, Gx.C_CYAN)
+	var ctl := [["UP / W / Z", "ACCELERATE"], ["DOWN / S / X", "BRAKE"], ["LEFT / RIGHT", "STEER"], ["P / ESC", "PAUSE"], ["M / TAB", "SWITCH RADIO"], ["C (GARAGE)", "PAINT"]]
+	for i in ctl.size():
+		Gx.text(ci, String(ctl[i][0]), 16, 56 + i * 14, 8, Gx.C_GOLD)
+		Gx.text(ci, String(ctl[i][1]), 226, 56 + i * 14, 8, Gx.C_WHITE, 2)
+	Gx.text(ci, "TOUCH", 16, 148, 8, Gx.C_CYAN)
+	Gx.text(ci, "< > ON THE LEFT STEERS.", 16, 162, 8, Gx.C_WHITE)
+	Gx.text(ci, "BRK / GAS ON THE RIGHT.", 16, 174, 8, Gx.C_WHITE)
+	Gx.text(ci, "OPTIONS: TOUCH PAD.", 16, 190, 8, Gx.C_DIM)
+	Gx.panel(ci, Rect2(240, 34, 232, 196), Color(0.05, 0.06, 0.16, 0.9))
+	Gx.text(ci, "TIPS", 248, 40, 8, Gx.C_CYAN)
+	var tips := ["BEAT THE CLOCK. EACH", "CHECKPOINT ADDS TIME.", "", "PASS TRAFFIC FOR POINTS.", "CRASHES COST SPEED.", "", "AT A FORK, STEER TO A", "SIDE AT THE GATE TO", "PICK YOUR ROUTE.", "", "BEAT RIVALS FOR BONUS.", "EARN RM, BUY UPGRADES,", "UNLOCK CARS AND CREWS."]
+	for i in tips.size():
+		Gx.text(ci, String(tips[i]), 248, 56 + i * 12, 8, Gx.C_WHITE)
+	if int(Time.get_ticks_msec() / 500) % 2 == 0:
+		Gx.text(ci, "PRESS ENTER OR TAP" if not help_then_start else "TAP TO START RACING", W / 2.0, 244, 8, Gx.C_GOLD, 1)
+
 func _draw_title(ci: CanvasItem) -> void:
 	var key: Texture2D = _art("title")
 	if key != null:
@@ -876,7 +988,7 @@ func _draw_title(ci: CanvasItem) -> void:
 	Gx.text(ci, "RM %d" % Settings.money, 472, 80, 8, Gx.C_GOLD, 2)
 	Gx.text(ci, "MODES", 296, 125, 8, Gx.C_CYAN)
 	ci.draw_rect(Rect2(336, 129, 136, 1), Color(1, 1, 1, 0.2))
-	var labels := ["START JOURNEY", "DAILY CHALLENGE", "ENDLESS RUN", "TIME ATTACK", "GARAGE", "UPGRADES", "ROUTE MAP", "TROPHIES", "OPTIONS"]
+	var labels := ["START JOURNEY", "DAILY CHALLENGE", "ENDLESS RUN", "TIME ATTACK", "GARAGE", "UPGRADES", "MAP", "TROPHIES", "HOW TO", "OPTIONS"]
 	for i in menu_rects.size():
 		var big: bool = i == 0
 		var r: Rect2 = menu_rects[i]

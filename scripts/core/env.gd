@@ -13,6 +13,8 @@ var mid_tex: Texture2D
 var tint: Color = Color.WHITE
 var haze: Color = Color.html("#ffe6b8")
 var haze_amt: float = 0.78
+var fog_k: float = 4.2     # fog density: higher = thicker nearer
+var fog_amt: float = 0.0   # >0 on foggy stages (mist overlay)
 var night: float = 0.0
 var rain: float = 0.0
 var storm: bool = false
@@ -101,7 +103,9 @@ func _setup() -> void:
 	var fog: float = float(stage.get("fog", 0.0))
 	if fog > 0.0:
 		haze = haze.lerp(Color(0.85, 0.88, 0.92) * (0.35 if time == "night" else 1.0), 0.6)
-		haze_amt = minf(0.95, 0.78 + fog * 0.3)
+		haze_amt = minf(0.97, 0.85 + fog * 0.3)
+		fog_k = 4.2 + fog * 70.0
+		fog_amt = fog
 	sky_tex = Art.sky_texture(stops, 90 if night > 0.9 else (30 if night > 0.3 else 0))
 	var cl: Color = Color.WHITE if time == "day" else (Color(1, 0.8, 0.7) if time != "night" else Color(0.3, 0.34, 0.5))
 	cloud_tex = Art.cloud_layer(cl)

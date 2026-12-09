@@ -2,6 +2,14 @@ class_name Hud
 extends RefCounted
 ## In-race HUD, drawn over the road view.
 
+static var _faces: Dictionary = {}
+
+static func _rival_face(id: String) -> Texture2D:
+	if not _faces.has(id):
+		var path: String = "res://assets/art/rival_%s.png" % id
+		_faces[id] = load(path) if ResourceLoader.exists(path) else null
+	return _faces[id]
+
 static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float, tag: String = "") -> void:
 	var W: float = Cfg.W
 	var arcade: bool = not r.time_attack()
@@ -37,7 +45,13 @@ static func draw(ci: CanvasItem, r: Race, station_name: String, station_t: float
 	if r.rival != null and r.state == "playing":
 		var gap_m: float = (r.rival.z - (r.pos + Cfg.PLAYER_Z)) / 240.0
 		var ahead: bool = gap_m > 0.0
-		Gx.text(ci, "%s %s%dM" % [String(r.rival.def["short"]), "+" if ahead else "-", int(absf(gap_m))], 8, 48, 8, Gx.C_RED if ahead else Gx.C_CYAN)
+		var pt: Texture2D = _rival_face(String(r.rival.def["id"]))
+		var tx: float = 8.0
+		if pt != null:
+			ci.draw_texture_rect(pt, Rect2(8, 46, 14, 14), false, Color.WHITE)
+			ci.draw_rect(Rect2(8, 46, 14, 14), Gx.C_RED if ahead else Gx.C_CYAN, false, 1.0)
+			tx = 26.0
+		Gx.text(ci, "%s %s%dM" % [String(r.rival.def["short"]), "+" if ahead else "-", int(absf(gap_m))], tx, 49, 8, Gx.C_RED if ahead else Gx.C_CYAN)
 	if tag != "":
 		Gx.text(ci, tag, 8, 38, 8, Gx.C_GOLD)
 	if r.pop_t > 0.0:

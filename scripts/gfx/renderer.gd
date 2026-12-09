@@ -111,7 +111,7 @@ func _draw() -> void:
 		var cam_z: float = r.pos - (road.length if i < base_i else 0.0)
 		road.clip[i] = max_y
 		var q: float = n / float(Cfg.DRAW_DIST)
-		road.fogv[i] = maxf(0.0, 1.0 - exp(-q * q * 4.2)) * e.haze_amt
+		road.fogv[i] = maxf(0.0, 1.0 - exp(-q * q * e.fog_k)) * e.haze_amt
 		var z1: float = i * sl - cam_z
 		var z2: float = z1 + sl
 		road.cz1[i] = z1
@@ -364,6 +364,17 @@ func _night_overlay(r: Race) -> void:
 
 func _weather(r: Race) -> void:
 	var e: Env = r.env
+	if e.fog_amt > 0.0:
+		# drifting mist banks across the lower half of the screen
+		var hz: Color = Color(e.haze.r, e.haze.g, e.haze.b)
+		for b in 6:
+			var yy: float = Cfg.HORIZON - 14.0 + b * 22.0
+			var drift: float = sin(rain_t * (0.25 + b * 0.07) + b * 1.7) * 60.0
+			var a: float = (0.10 + e.fog_amt * 0.22) * (1.0 - b * 0.08)
+			for k in 3:
+				var xx: float = -80.0 + k * 220.0 + drift
+				draw_rect(Rect2(xx, yy, 260.0, 14.0 + b * 3.0), Color(hz.r, hz.g, hz.b, a * 0.6))
+		draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(hz.r, hz.g, hz.b, 0.10 + e.fog_amt * 0.18))
 	if e.wet and _rain.size() > 0:
 		var pts := PackedVector2Array()
 		var len: float = 5.0 + e.rain * 4.0
@@ -371,6 +382,14 @@ func _weather(r: Race) -> void:
 			pts.append(p)
 			pts.append(p + Vector2(-1.0, len))
 		draw_multiline(pts, Color(0.8, 0.88, 1.0, 0.45), 1.0)
+		# splashes where drops hit the road surface
+		for j in 24:
+			var sx: float = fposmod(float(j) * 61.7 + rain_t * 90.0 * (1.0 + float(j % 3)), Cfg.W)
+			var sy: float = Cfg.HORIZON + 26.0 + fposmod(float(j) * 37.3 + floorf(rain_t * 6.0 + j) * 23.1, Cfg.H - Cfg.HORIZON - 30.0)
+			var sa: float = 0.5 - fposmod(rain_t * 6.0 + j, 1.0) * 0.5
+			draw_rect(Rect2(sx - 2, sy, 4, 1), Color(0.85, 0.92, 1.0, sa * e.rain))
+			draw_rect(Rect2(sx - 1, sy - 1, 2, 1), Color(0.85, 0.92, 1.0, sa * e.rain))
+		draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(0.05, 0.08, 0.15, 0.10 * e.rain))
 	if r.lightning > 0.0:
 		draw_rect(Rect2(0, 0, Cfg.W, Cfg.H), Color(0.9, 0.93, 1.0, minf(0.5, r.lightning * 1.6)))
 	if r.flash > 0.0:
