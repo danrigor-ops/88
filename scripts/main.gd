@@ -55,6 +55,8 @@ func _ready() -> void:
 	add_child(ui)
 	if DisplayServer.is_touchscreen_available() or "--touch" in args:
 		Settings.touch_ui = true
+	if "--notouch" in args:
+		Settings.touch_ui = false
 	Sfx.apply_volumes()
 	_start_demo()
 	if args.is_empty():
