@@ -126,3 +126,13 @@ func upgraded_car(base: Dictionary) -> Dictionary:
 func charm_mods(car: String) -> Dictionary:
 	var l: int = upg_level(car, "charm")
 	return {"bonus": 1.0 + 0.04 * l, "time": 1.0 + 0.02 * l}
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# Desktop: F11 or Alt+Enter toggles fullscreen.
+	if OS.has_feature("web") or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
+		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
